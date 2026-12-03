@@ -1,6 +1,6 @@
 # FollowFree 𝕏 — 𝕏 回关/取关助手
 
-[![Version](https://img.shields.io/badge/version-v1.0.19-gold.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-v1.1.0-gold.svg)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-gold.svg)](LICENSE)
 
 **𝕏涨粉助手: 一键取关未回关的人、一键回关、关键词关注**
@@ -71,7 +71,7 @@
 
 ### 隐私与数据
 
-- 权限只有 `storage` 一项；只访问 `x.com` 和 `twitter.com`
+- 权限只有 `storage` 与 `scripting`（用于更新扩展后自动注入脚本）；主机权限仅含 `x.com`、`twitter.com` 与 `api.github.com`（仅检查新版本）
 - 不索要 𝕏 密码、不读取并外传任何登录凭证；调用 𝕏 接口用的是你浏览器当前的登录会话
 - 全部数据（设置、任务进度、限流计数、白名单、取关记录）都存在 `chrome.storage.local`
 - 无远程代码、无第三方 SDK、无任何向外发送的统计或日志
@@ -103,9 +103,9 @@
 
 无构建步骤，纯原生 JS/CSS：
 
-- `manifest.json` — MV3 配置（仅 `storage` 权限）
+- `manifest.json` — MV3 配置（`storage` / `scripting` 权限）
 - `content.js` — 注入 𝕏 页面的任务引擎：列表扫描、接口调用、限流与防重复
-- `popup.html` / `popup.css` / `popup.js` — 三标签操作面板（回关粉丝 / 取关清理 / 关键词关注）
+- `popup.html` / `popup.css` / `popup.js` — 四标签操作面板（回关粉丝 / 取关清理 / 关键词关注 / 通知清理）
 
 改完代码后在 `chrome://extensions` 点扩展的刷新按钮即可生效。欢迎提 Issue 和 PR。
 
@@ -121,9 +121,9 @@
 
 ## 版本说明
 
-当前版本：**v1.0.19**（2026-11-06）。
+当前版本：**v1.1.0**（2026-12-03）。
 
-v1.0.19 新增永久拉黑：关注/取关各满 5 次自动拉黑。完整历史见 [CHANGELOG.md](CHANGELOG.md)。
+v1.1.0 全面优化稳定性与面板交互：修复保存拉黑名单清空未满次计数、配置互相覆盖、CSV 中文乱码等 Bug，支持秒级停止响应与更稳健的列表扫描。完整历史见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## License
 

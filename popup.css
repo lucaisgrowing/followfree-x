@@ -8,6 +8,7 @@
   --panel: #ffffff;
   --page: #f5f6f7;
   --danger: #e0245e;
+  --ok: #17803d;
 }
 body {
   width: 398px;
@@ -16,6 +17,23 @@ body {
   color: var(--ink);
   font: 13px/1.5 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
 }
+.toast {
+  position: fixed;
+  top: 10px;
+  left: 12px;
+  right: 12px;
+  z-index: 999;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: #111417;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .28);
+}
+.toast.is-error { background: var(--danger); }
+.toast.is-ok { background: var(--ok); }
 .hero {
   padding: 16px 16px 13px;
   color: #fff;
@@ -56,19 +74,23 @@ main { padding: 10px 12px 0; }
   background: var(--panel); border: 1px solid var(--line); border-radius: 16px;
   box-shadow: 0 5px 18px rgba(15,20,25,.055);
 }
-.hidden { display: none; }
+.hidden { display: none !important; }
+.card-head { display: flex; align-items: center; justify-content: space-between; }
 .card-title { font-size: 14px; font-weight: 800; }
+.muted-count { color: var(--muted); font-size: 11px; font-weight: 700; }
 .row {
   display: flex; justify-content: space-between; align-items: center; gap: 14px;
   padding: 8px 0; border-bottom: 1px solid #f0f1f2;
 }
 .row span { color: #2d3339; font-weight: 600; }
-.row input {
+.row input, .row select {
   width: 96px; padding: 6px 8px; border: 1px solid #cfd4d9; border-radius: 9px;
   font: inherit; text-align: right; outline: none; background: #fbfbfb;
 }
-.row input:focus, textarea:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(212,160,23,.16); }
+.row input.input-wide, .row select.select-wide { width: 190px; text-align: left; }
+.row input:focus, .row select:focus, textarea:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(212,160,23,.16); }
 .hint { padding: 7px 0 1px; color: #8a94a0; font-size: 11px; }
+.upd-row { padding-top: 7px; }
 .seg-label { margin-top: 9px; color: #2d3339; font-weight: 600; }
 .seg { display: flex; gap: 6px; margin-top: 6px; padding: 3px; background: #eef1f3; border-radius: 999px; }
 .seg-opt { flex: 1; text-align: center; cursor: pointer; }
@@ -86,22 +108,27 @@ textarea {
   padding: 8px 9px; font: inherit; outline: none; background: #fbfbfb;
 }
 button { font: inherit; }
+button:disabled { opacity: .45; cursor: not-allowed; }
 button.primary {
   width: 100%; margin-top: 11px; padding: 9px 12px; border: 1px solid #050505; border-radius: 999px;
   background: #050505; color: #fff; font-weight: 800; cursor: pointer;
   box-shadow: 0 5px 14px rgba(0,0,0,.16);
 }
-button.primary:hover { background: #22262a; }
+button.primary:hover:not(:disabled) { background: #22262a; }
 button.ghost {
   width: 100%; margin-top: 7px; padding: 8px 12px; border: 1px solid #cfd4d9; border-radius: 999px;
   background: #fff; color: var(--ink); font-weight: 700; cursor: pointer;
 }
+button.ghost:hover:not(:disabled) { background: #f8f9fa; }
 .status-head { display: flex; align-items: center; justify-content: space-between; }
 .status-pill {
   max-width: 180px; padding: 2px 8px; border-radius: 999px;
   background: #eef1f3; color: #5d6873; font-size: 11px; font-weight: 700;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
+.status-pill.is-running { background: #fff3cd; color: #8a6200; }
+.status-pill.is-done { background: #e6f4ea; color: var(--ok); }
+.status-pill.is-error { background: #fde8ef; color: var(--danger); }
 .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; margin: 11px 0; }
 .stat { padding: 8px 4px; border-radius: 11px; background: #f6f4ec; text-align: center; }
 .stat span { display: block; color: #7b838c; font-size: 11px; }
@@ -110,7 +137,13 @@ button.danger {
   width: 100%; padding: 8px 12px; border: 0; border-radius: 999px;
   background: var(--danger); color: #fff; font-weight: 800; cursor: pointer;
 }
-.log-title { margin: 12px 0 6px; color: #5d6873; font-size: 12px; font-weight: 700; }
+.log-head { display: flex; align-items: center; justify-content: space-between; margin: 12px 0 6px; }
+.log-title { color: #5d6873; font-size: 12px; font-weight: 700; }
+.link-btn {
+  padding: 0; border: 0; background: transparent; color: var(--muted);
+  font-size: 11px; font-weight: 700; cursor: pointer;
+}
+.link-btn:hover { color: var(--ink); text-decoration: underline; }
 #log {
   height: 158px; overflow: auto; margin: 0; padding: 10px;
   border-radius: 12px; background: #0a0f14; color: #d9e2ec;
