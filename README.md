@@ -18,7 +18,7 @@
 - 每个回关动作后用只读接口复核一次关系是否真的建立，未确认的不重复发送
 - 扫描上限可调（1–500 人），本轮最多回关人数可调
 
-<img src="screenshots/follow-panel-107.png" width="380" alt="FollowFree 𝕏 回关粉丝面板（演示数据）">
+<img src="screenshots/follow-panel-110.png" width="380" alt="FollowFree 𝕏 回关粉丝面板（演示数据）">
 
 ### 取关清理
 
@@ -32,7 +32,7 @@
 - 名单可导出 CSV（用户名 + 命中原因），先看名单再决定动不动手
 - 批量取关，逐个执行、逐个记录结果
 
-<img src="screenshots/unfollow-panel-107.png" width="380" alt="FollowFree 𝕏 取关清理面板（演示数据）">
+<img src="screenshots/unfollow-panel-110.png" width="380" alt="FollowFree 𝕏 取关清理面板（演示数据）">
 
 ### 关键词关注 ![新](https://img.shields.io/badge/%E6%96%B0-e0245e)
 
@@ -43,14 +43,14 @@
 - 可选只关注已认证（蓝 V）账号；本轮最多关注数可调，同样受 15 次 / 15 分钟限流保护
 - 每个关注动作后用只读接口复核一次关系是否真的建立
 
-<img src="screenshots/keyword-panel-115.png" width="380" alt="FollowFree 𝕏 关键词关注面板（演示数据）">
+<img src="screenshots/keyword-panel-110.png" width="380" alt="FollowFree 𝕏 关键词关注面板（演示数据）">
 
 ### 通知清理
 
 - 扫你的正在关注列表，逐个检查发帖通知开关：已经关着的跳过，开着的关掉；不取关任何人
 - 每次关闭同样受 15 次 / 15 分钟限流保护（独立窗口，不占关注 / 取关额度），达上限自动等待窗口滑出
 
-<img src="screenshots/notify-panel-117.png" width="380" alt="FollowFree 𝕏 通知清理面板（演示数据）">
+<img src="screenshots/notify-panel-110.png" width="380" alt="FollowFree 𝕏 通知清理面板（演示数据）">
 
 ### 永久拉黑
 
@@ -82,6 +82,13 @@
 2. Chrome 打开 `chrome://extensions`，开启右上角「开发者模式」
 3. 点击「加载已解压的扩展程序」，选择该文件夹
 4. 登录 x.com，点击浏览器工具栏的 FollowFree 𝕏 图标打开面板
+
+## 更新（保留本地数据）
+
+本地加载的扩展受 Chrome 安全机制限制无法静默自动升级。更新时**不要删除扩展再重新加载**（删除会清空本地保存的白名单、永久拉黑名单和历史计数），按以下任一方式即可无损升级：
+
+- **使用 `git clone` 安装的**：在扩展目录执行 `git pull`，然后打开 `chrome://extensions` 点击该扩展卡片右下角的 **🔄 刷新按钮**。
+- **下载 zip 安装的**：下载最新版 zip，将文件**直接覆盖**到原来的扩展文件夹中，再打开 `chrome://extensions` 点击 **🔄 刷新按钮**。
 
 ## 使用
 
