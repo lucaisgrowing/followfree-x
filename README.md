@@ -33,27 +33,25 @@
 ## 界面预览
 
 <table>
-  <tr>
-    <td align="center" width="50%">
-      <b>回关粉丝</b><br><br>
-      <img src="screenshots/follow-panel-110.png" width="320" alt="回关粉丝面板">
-    </td>
-    <td align="center" width="50%">
-      <b>取关清理</b><br><br>
-      <img src="screenshots/unfollow-panel-110.png" width="320" alt="取关清理面板">
-    </td>
-  </tr>
-  <tr>
-    <td align="center" width="50%">
-      <b>关键词关注</b><br><br>
-      <img src="screenshots/keyword-panel-110.png" width="320" alt="关键词关注面板">
-    </td>
-    <td align="center" width="50%">
-      <b>通知清理</b><br><br>
-      <img src="screenshots/notify-panel-110.png" width="320" alt="通知清理面板">
-    </td>
-  </tr>
+  <thead>
+    <tr>
+      <th align="center" width="25%">回关粉丝</th>
+      <th align="center" width="25%">取关清理</th>
+      <th align="center" width="25%">关键词关注</th>
+      <th align="center" width="25%">通知清理</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td align="center" valign="top"><img src="screenshots/follow-panel-110.png" width="100%" alt="回关粉丝面板"></td>
+      <td align="center" valign="top"><img src="screenshots/unfollow-panel-110.png" width="100%" alt="取关清理面板"></td>
+      <td align="center" valign="top"><img src="screenshots/keyword-panel-110.png" width="100%" alt="关键词关注面板"></td>
+      <td align="center" valign="top"><img src="screenshots/notify-panel-110.png" width="100%" alt="通知清理面板"></td>
+    </tr>
+  </tbody>
 </table>
+
+<sub>点击任意截图可放大查看完整高清界面</sub>
 
 ## 隐私与风控机制
 
