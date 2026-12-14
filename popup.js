@@ -132,7 +132,7 @@ function nonNegInt(id, max = Infinity) {
 function readModeCfg(mode) {
   if (mode === 'follow') {
     return {
-      scanLimit: num('f-scanLimit', 200, 500),
+      scanLimit: nonNegInt('f-scanLimit', 100000),
       maxActions: num('f-maxActions', 15, 100),
       maxPerWindow: 15,
       intervalSec: nonNegInt('f-interval', 600),
@@ -149,7 +149,7 @@ function readModeCfg(mode) {
       customSince: $('k-sinceDate').value,
       customUntil: $('k-untilDate').value,
       minFaves: nonNegInt('k-minFaves', 1000000),
-      scanLimit: num('k-scanLimit', 200, 1000),
+      scanLimit: nonNegInt('k-scanLimit', 100000),
       maxActions: num('k-maxActions', 15, 100),
       maxPerWindow: 15,
       intervalSec: nonNegInt('k-interval', 600),
@@ -158,14 +158,14 @@ function readModeCfg(mode) {
   }
   if (mode === 'notify') {
     return {
-      scanLimit: num('n-scanLimit', 200, 2000),
+      scanLimit: nonNegInt('n-scanLimit', 100000),
       maxActions: num('n-maxActions', 200, 500),
       maxPerWindow: 15,
       intervalSec: nonNegInt('n-interval', 600),
     };
   }
   return {
-    scanLimit: num('u-scanLimit', 200, 2000),
+    scanLimit: nonNegInt('u-scanLimit', 100000),
     maxActions: num('u-maxActions', 15, 200),
     maxPerWindow: 15,
     intervalSec: nonNegInt('u-interval', 600),
@@ -495,7 +495,7 @@ function updateAuditBatchBar() {
 async function saveAuditUiPrefs() {
   const prev = (await chrome.storage.local.get('followFreeUiCfg')).followFreeUiCfg || {};
   const auditCfg = {
-    scanLimit: num('a-scanLimit', 500, 2000),
+    scanLimit: nonNegInt('a-scanLimit', 100000),
     onlyVerified: $('a-onlyVerified').checked,
     subTab: auditSubTab,
   };
@@ -760,7 +760,7 @@ $('a-batch-unfollow').onclick = async () => {
 };
 
 $('a-scan').onclick = async () => {
-  const cfg = { scanLimit: num('a-scanLimit', 500, 2000) };
+  const cfg = { scanLimit: nonNegInt('a-scanLimit', 100000) };
   await saveAuditUiPrefs();
   const prev = (await chrome.storage.local.get('followFreeUiCfg')).followFreeUiCfg || {};
   await chrome.storage.local.set({ followFreeUiCfg: { ...prev, lastTab: 'audit' }, followFreeStopSignal: 0 });

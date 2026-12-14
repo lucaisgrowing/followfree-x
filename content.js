@@ -534,10 +534,11 @@
   }
 
   async function scanList({ limit, onCandidate, onBatch }) {
+    const maxCount = limit > 0 ? limit : Infinity;
     const seen = new Map();
     let stall = 0;
     let lastCount = -1;
-    while (seen.size < limit) {
+    while (seen.size < maxCount) {
       if (await checkStop()) break;
       const rows = findUserRows();
       let addedInPass = 0;
@@ -550,7 +551,7 @@
           await logLine(`样本${seen.size}：@${rec.username} id=${rec.userId || '未读到'} 状态=${rec.state || '未知'} 蓝V=${rec.verified} 回关我=${rec.followsYou}`);
         }
         if (onCandidate) await onCandidate(rec, seen.size);
-        if (seen.size >= limit) break;
+        if (seen.size >= maxCount) break;
       }
       if (addedInPass > 0 && onBatch) await onBatch(seen.size);
       if (seen.size === lastCount) stall += 1; else stall = 0;
@@ -704,7 +705,8 @@
     let skipped = 0;
     let blockedSkips = 0;
     await setProgress({ mode: 'follow', phase: 'scanning', checked: 0, acted: 0, failed: 0, skipped: 0, list: [] });
-    await logLine(`开始扫描 ${cfg.onlyVerified ? '已认证粉丝' : '粉丝'}（上限 ${cfg.scanLimit} 人）…`);
+    const limitDesc = cfg.scanLimit > 0 ? `上限 ${cfg.scanLimit} 人` : '不限人数，扫完全部';
+    await logLine(`开始扫描 ${cfg.onlyVerified ? '已认证粉丝' : '粉丝'}（${limitDesc}）…`);
     await scanList({
       limit: cfg.scanLimit,
       onCandidate: async (rec) => {
@@ -753,7 +755,8 @@
     const skipReasons = { noHit: 0, whitelist: 0, noId: 0, topSkip: 0 };
     let skipped = 0;
     await setProgress({ mode: 'unfollow', phase: 'scanning', checked: 0, acted: 0, failed: 0, skipped: 0, list: [] });
-    await logLine(`开始扫描正在关注（上限 ${cfg.scanLimit} 人${cfg.skipTop ? `，跳过列表前 ${cfg.skipTop} 位` : ''}）…`);
+    const limitDesc = cfg.scanLimit > 0 ? `上限 ${cfg.scanLimit} 人` : '不限人数，扫完全部';
+    await logLine(`开始扫描正在关注（${limitDesc}${cfg.skipTop ? `，跳过列表前 ${cfg.skipTop} 位` : ''}）…`);
     await scanList({
       limit: cfg.scanLimit,
       onCandidate: async (rec, count) => {
@@ -897,13 +900,14 @@
       cfg.timeRange === 'custom' ? `自定义时间 ${cfg.customSince || '不限'}~${cfg.customUntil || '不限'}` : (cfg.timeRange && cfg.timeRange !== 'any' ? `${cfg.timeRange}天内` : ''),
       cfg.minFaves && cfg.minFaves > 0 ? `点赞≥${cfg.minFaves}` : '',
     ].filter(Boolean).join('，');
-    await logLine(`开始按发帖关键词「${cfg.keyword}」扫描${expectedF === 'top' ? '热门' : '最新'}帖子（上限 ${cfg.scanLimit} 条${filterDesc ? `，筛选：${filterDesc}` : ''}）…`);
-    while (scanned < cfg.scanLimit) {
+    const maxPosts = cfg.scanLimit > 0 ? cfg.scanLimit : 1000;
+    await logLine(`开始按发帖关键词「${cfg.keyword}」扫描${expectedF === 'top' ? '热门' : '最新'}帖子（上限 ${maxPosts} 条${filterDesc ? `，筛选：${filterDesc}` : ''}）…`);
+    while (scanned < maxPosts) {
       if (await checkStop()) break;
       const classicArticles = document.querySelectorAll('article[data-testid="tweet"]');
       const articles = classicArticles.length ? classicArticles : document.querySelectorAll('main article');
       for (const article of articles) {
-        if (scanned >= cfg.scanLimit) break;
+        if (scanned >= maxPosts) break;
         const statusLink = article.querySelector('a[href*="/status/"]');
         const tweetKey = statusLink ? statusLink.getAttribute('href') : '';
         if (tweetKey) {
@@ -1001,7 +1005,8 @@
     let skipped = 0;
     let blockedSkips = 0;
     await setProgress({ mode: 'keyword', phase: 'scanning', checked: 0, acted: 0, failed: 0, skipped: 0, list: [] });
-    await logLine(`开始按关键词「${cfg.keyword}」扫描用户搜索页（上限 ${cfg.scanLimit} 人）…`);
+    const limitDesc = cfg.scanLimit > 0 ? `上限 ${cfg.scanLimit} 人` : '不限人数，扫完全部';
+    await logLine(`开始按关键词「${cfg.keyword}」扫描用户搜索页（${limitDesc}）…`);
     await scanList({
       limit: cfg.scanLimit,
       onCandidate: async (rec) => {
@@ -1049,7 +1054,8 @@
       return;
     }
     await setProgress({ mode: 'notify', phase: 'scanning', checked: 0, acted: 0, failed: 0, skipped: 0, list: [] });
-    await logLine(`开始扫描正在关注（上限 ${cfg.scanLimit} 人），逐个检查发帖通知开关…`);
+    const limitDesc = cfg.scanLimit > 0 ? `上限 ${cfg.scanLimit} 人` : '不限人数，扫完全部';
+    await logLine(`开始扫描正在关注（${limitDesc}），逐个检查发帖通知开关…`);
     const rows = await scanList({
       limit: cfg.scanLimit,
       onBatch: async (count) => { await setProgress({ checked: count }); },
@@ -1137,7 +1143,8 @@
       return;
     }
     await setProgress({ mode: 'audit', phase: 'scanning', checked: 0, acted: 0, failed: 0, skipped: 0, list: [] });
-    await logLine(`开始扫描正在关注以生成「取关了我 / 未回关」名单（上限 ${cfg.scanLimit} 人）…`);
+    const limitDesc = cfg.scanLimit > 0 ? `上限 ${cfg.scanLimit} 人` : '不限人数，扫完全部';
+    await logLine(`开始扫描正在关注以生成「取关了我 / 未回关」名单（${limitDesc}）…`);
     const rows = await scanList({
       limit: cfg.scanLimit,
       onBatch: async (count) => { await setProgress({ checked: count }); },

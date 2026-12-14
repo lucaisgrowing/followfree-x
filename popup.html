@@ -11,7 +11,7 @@
   <div class="brand">
     <img class="brand-icon" src="icons/icon128.png" alt="X">
     <div class="brand-text">
-      <div class="title">FollowFree 𝕏 <span class="version" id="hero-version">v1.2.3</span></div>
+      <div class="title">FollowFree 𝕏 <span class="version" id="hero-version">v1.2.4</span></div>
       <div id="account" class="account">未检测到 X 页面…</div>
       <div id="manual-acct-row" class="manual-acct hidden">
         <input id="manual-acct-input" type="text" placeholder="手动填你的 @用户名（如 elonmusk）">
@@ -33,7 +33,7 @@
 <main>
 <section id="panel-follow" class="card">
   <div class="card-title">回关设置</div>
-  <label class="row"><span>扫描上限（人）</span><input id="f-scanLimit" type="number" min="1" max="500" value="200"></label>
+  <label class="row"><span>扫描上限（人）</span><input id="f-scanLimit" type="number" min="0" max="100000" value="200"></label>
   <label class="row"><span>本轮最多回关</span><input id="f-maxActions" type="number" min="1" max="100" value="15"></label>
   <label class="row"><span>间隔秒数</span><input id="f-interval" type="number" min="0" max="600" value="0"></label>
   <div class="hint">间隔填 0 时，每次动作随机等待 5–8 秒。</div>
@@ -47,7 +47,7 @@
 
 <section id="panel-unfollow" class="card hidden">
   <div class="card-title">取关设置</div>
-  <label class="row"><span>扫描上限（人）</span><input id="u-scanLimit" type="number" min="1" max="2000" value="200"></label>
+  <label class="row"><span>扫描上限（人）</span><input id="u-scanLimit" type="number" min="0" max="100000" value="200"></label>
   <label class="row"><span>本轮最多取关</span><input id="u-maxActions" type="number" min="1" max="200" value="15"></label>
   <label class="row"><span>间隔秒数</span><input id="u-interval" type="number" min="0" max="600" value="0"></label>
   <label class="row"><span>跳过列表前 N 位</span><input id="u-skipTop" type="number" min="0" max="500" value="20"></label>
@@ -74,7 +74,7 @@
   <div id="a-summary" class="audit-summary">尚未扫描。点击下方「扫描名单」即可自动分析你关注了但未回关的账号，结果保存在本地，下次打开直接看。</div>
 
   <div class="audit-scan-bar">
-    <label class="audit-limit"><span>上限</span><input id="a-scanLimit" type="number" min="50" max="2000" value="500"></label>
+    <label class="audit-limit" title="填 0 表示不限，扫完全部"><span>上限</span><input id="a-scanLimit" type="number" min="0" max="100000" value="0" placeholder="0=不限"></label>
     <button id="a-scan" class="primary start-btn audit-scan-btn" type="button">扫描 / 刷新名单</button>
   </div>
 
@@ -115,7 +115,7 @@
     </div>
     <label class="row"><span>最低点赞数</span><input id="k-minFaves" type="number" min="0" max="1000000" value="0"></label>
   </div>
-  <label class="row"><span>扫描上限</span><input id="k-scanLimit" type="number" min="1" max="1000" value="200"></label>
+  <label class="row"><span>扫描上限</span><input id="k-scanLimit" type="number" min="0" max="100000" value="200"></label>
   <label class="row"><span>本轮最多关注</span><input id="k-maxActions" type="number" min="1" max="100" value="15"></label>
   <label class="row"><span>间隔秒数</span><input id="k-interval" type="number" min="0" max="600" value="0"></label>
   <div class="hint">发帖作者：在搜索页按关键词 / 话题滚动采集发帖人并关注（比如填 #互关）；用户资料：在搜索「用户」页采集资料匹配的账号。只关注当前未关注的账号，受 15 次 / 15 分钟限流保护。间隔填 0 时，每次动作随机等待 5–8 秒。</div>
@@ -125,7 +125,7 @@
 
 <section id="panel-notify" class="card hidden">
   <div class="card-title">通知清理</div>
-  <label class="row"><span>扫描上限（人）</span><input id="n-scanLimit" type="number" min="1" max="2000" value="200"></label>
+  <label class="row"><span>扫描上限（人）</span><input id="n-scanLimit" type="number" min="0" max="100000" value="200"></label>
   <label class="row"><span>本轮最多关闭</span><input id="n-maxActions" type="number" min="1" max="500" value="200"></label>
   <label class="row"><span>间隔秒数</span><input id="n-interval" type="number" min="0" max="600" value="0"></label>
   <div class="hint">扫你的正在关注列表，逐个检查发帖通知开关：已经关着的跳过，开着的关掉。不取关任何人，只关铃铛。每次关闭同样受 15 次 / 15 分钟限流保护，达上限自动等待窗口滑出。间隔填 0 时，每次动作随机等待 5–8 秒。</div>
@@ -176,7 +176,7 @@
   <p><b>风险自担：</b>自动化关注 / 取关可能导致 𝕏 限流、功能限制甚至封号，由此造成的任何账号损失与后果均由使用者自行承担，作者不承担任何责任。本插件仅供个人使用，请遵守 𝕏 平台规则；所有操作均在你自己的浏览器内完成，作者不收集任何账号数据；插件按现状提供。</p>
 </details>
 
-<footer>FollowFree 𝕏 <span id="footer-version">v1.2.3</span> · MIT License<br>关注 / 取关 / 通知清理各有 15 次 / 15 分钟限流保护</footer>
+<footer>FollowFree 𝕏 <span id="footer-version">v1.2.4</span> · MIT License<br>关注 / 取关 / 通知清理各有 15 次 / 15 分钟限流保护</footer>
 <script src="popup.js"></script>
 </body>
 </html>
