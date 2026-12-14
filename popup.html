@@ -11,7 +11,7 @@
   <div class="brand">
     <img class="brand-icon" src="icons/icon128.png" alt="X">
     <div class="brand-text">
-      <div class="title">FollowFree 𝕏 <span class="version" id="hero-version">v1.1.0</span></div>
+      <div class="title">FollowFree 𝕏 <span class="version" id="hero-version">v1.2.0</span></div>
       <div id="account" class="account">未检测到 X 页面…</div>
     </div>
   </div>
@@ -21,7 +21,8 @@
 <nav class="tabs" aria-label="功能切换">
   <button id="tab-follow" class="tab active">回关粉丝</button>
   <button id="tab-unfollow" class="tab">取关清理</button>
-  <button id="tab-keyword" class="tab">关键词关注<span class="badge-new">新</span></button>
+  <button id="tab-audit" class="tab">掉粉检测<span class="badge-new">新</span></button>
+  <button id="tab-keyword" class="tab">关键词</button>
   <button id="tab-notify" class="tab">通知清理</button>
 </nav>
 
@@ -53,6 +54,40 @@
   <label class="block"><span>白名单（每行一个用户名，永不取关）</span><textarea id="u-whitelist" rows="3" placeholder="elonmusk"></textarea></label>
   <button id="u-start" class="primary start-btn">开始取关</button>
   <button id="u-export" class="ghost">导出上次名单 CSV</button>
+</section>
+
+<section id="panel-audit" class="card audit-card hidden">
+  <div class="audit-subtabs" role="tablist">
+    <button id="a-sub-unfollowed" class="audit-subtab" type="button">取关了我 <span id="a-cnt-unfollowed">0</span></button>
+    <button id="a-sub-nonfollowers" class="audit-subtab active" type="button">未回关 <span id="a-cnt-nonfollowers">0</span></button>
+  </div>
+
+  <div class="audit-toolbar">
+    <label class="audit-verified-chk"><input id="a-onlyVerified" type="checkbox" checked><span>仅蓝V</span></label>
+    <input id="a-search" class="audit-search" type="search" placeholder="搜索名称 / 用户名">
+  </div>
+
+  <div id="a-summary" class="audit-summary">尚未扫描。点击下方「扫描名单」即可自动分析你关注了但未回关的账号，结果保存在本地，下次打开直接看。</div>
+
+  <div class="audit-scan-bar">
+    <label class="audit-limit"><span>上限</span><input id="a-scanLimit" type="number" min="50" max="2000" value="500"></label>
+    <button id="a-scan" class="primary start-btn audit-scan-btn" type="button">扫描 / 刷新名单</button>
+  </div>
+
+  <div class="audit-meta-bar">
+    <span id="a-updated">未扫描</span>
+    <span id="a-ignored-wrap" class="hidden">已忽略 <b id="a-ignored-cnt">0</b> 人 · <button id="a-ignored-reset" class="link-btn" type="button">恢复全部</button></span>
+  </div>
+
+  <div id="a-batch-bar" class="audit-batch-bar hidden">
+    <label class="audit-select-all"><input id="a-select-all" type="checkbox"><span>已选 <b id="a-sel-cnt">0</b> 人</span></label>
+    <div class="audit-batch-actions">
+      <button id="a-batch-ignore" class="pill-btn pill-ignore" type="button" disabled>批量忽略</button>
+      <button id="a-batch-unfollow" class="pill-btn pill-unfollow start-btn" type="button" disabled>批量取关</button>
+    </div>
+  </div>
+
+  <div id="a-list" class="audit-list"></div>
 </section>
 
 <section id="panel-keyword" class="card hidden">
@@ -137,7 +172,7 @@
   <p><b>风险自担：</b>自动化关注 / 取关可能导致 𝕏 限流、功能限制甚至封号，由此造成的任何账号损失与后果均由使用者自行承担，作者不承担任何责任。本插件仅供个人使用，请遵守 𝕏 平台规则；所有操作均在你自己的浏览器内完成，作者不收集任何账号数据；插件按现状提供。</p>
 </details>
 
-<footer>FollowFree 𝕏 <span id="footer-version">v1.1.0</span> · MIT License<br>关注 / 取关 / 通知清理各有 15 次 / 15 分钟限流保护</footer>
+<footer>FollowFree 𝕏 <span id="footer-version">v1.2.0</span> · MIT License<br>关注 / 取关 / 通知清理各有 15 次 / 15 分钟限流保护</footer>
 <script src="popup.js"></script>
 </body>
 </html>

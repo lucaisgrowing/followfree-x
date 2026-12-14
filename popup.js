@@ -29,7 +29,7 @@ $('k-timeRange').onchange = toggleCustomDates;
 $('k-source-posts').onchange = togglePostFilters;
 $('k-source-users').onchange = togglePostFilters;
 
-const TABS = ['follow', 'unfollow', 'keyword', 'notify'];
+const TABS = ['follow', 'unfollow', 'audit', 'keyword', 'notify'];
 function showTab(which) {
   const target = TABS.includes(which) ? which : 'follow';
   for (const t of TABS) {
@@ -302,10 +302,12 @@ function renderProgressData(p) {
   }
 
   // 运行时禁用开始按钮、启用停止按钮，避免重复启动
+  isTaskRunning = !!p.running;
   for (const btn of document.querySelectorAll('.start-btn')) {
-    btn.disabled = !!p.running;
+    btn.disabled = isTaskRunning;
   }
-  $('stop').disabled = !p.running;
+  $('stop').disabled = !isTaskRunning;
+  updateAuditBatchBar();
 
   const logEl = $('log');
   const nextLog = (p.log || []).join('\n');
@@ -373,15 +375,378 @@ function restoreUiCfg(c) {
     if (typeof n.intervalSec === 'number') $('n-interval').value = n.intervalSec;
   }
 
+  const a = c.audit;
+  if (a) {
+    if (typeof a.scanLimit === 'number') $('a-scanLimit').value = a.scanLimit;
+    if (typeof a.onlyVerified === 'boolean') $('a-onlyVerified').checked = a.onlyVerified;
+    if (a.subTab === 'unfollowed' || a.subTab === 'nonfollowers') auditSubTab = a.subTab;
+  }
+
   toggleCustomDates();
   togglePostFilters();
 }
+
+// ============================================================
+// 掉粉检测 / 未回关可视化关系审计面板
+// ============================================================
+let isTaskRunning = false;
+let auditSubTab = 'nonfollowers'; // 'unfollowed' | 'nonfollowers'
+let auditData = null;
+const auditSelected = new Set(); // lowercase usernames
+
+const VERIFIED_SVG = '<svg class="audit-v-icon" viewBox="0 0 22 22" aria-label="已认证"><path fill="#1d9bf0" d="M20.396 11c-.018-.646-.215-1.275-.57-1.816-.354-.54-.852-.972-1.438-1.246.223-.607.27-1.264.14-1.897-.131-.634-.437-1.218-.882-1.687-.47-.445-1.053-.75-1.687-.882-.633-.13-1.29-.083-1.897.14-.273-.587-.704-1.086-1.245-1.44S11.647 1.62 11 1.604c-.646.017-1.273.213-1.813.568s-.969.854-1.24 1.44c-.608-.223-1.267-.272-1.902-.14-.635.13-1.22.436-1.69.882-.445.47-.749 1.055-.878 1.688-.13.633-.08 1.29.144 1.896-.587.274-1.087.705-1.443 1.245-.356.54-.555 1.17-.574 1.817.02.647.218 1.276.574 1.817.356.54.856.972 1.443 1.245-.224.606-.274 1.263-.144 1.896.13.634.433 1.218.877 1.688.47.443 1.054.747 1.687.878.633.132 1.29.084 1.897-.136.274.586.705 1.084 1.246 1.439.54.354 1.17.551 1.816.569.647-.016 1.276-.213 1.817-.567s.972-.854 1.245-1.44c.604.239 1.266.296 1.903.164.636-.132 1.22-.447 1.68-.907.46-.46.776-1.044.908-1.681s.075-1.299-.165-1.903c.586-.274 1.084-.705 1.439-1.246.354-.54.551-1.17.569-1.816zM9.662 14.85l-3.429-3.428 1.293-1.302 2.072 2.072 4.4-4.794 1.347 1.246z"/></svg>';
+
+function formatTime(ts) {
+  if (!ts) return '未扫描';
+  const d = new Date(ts);
+  const pad = (n) => String(n).padStart(2, '0');
+  return `上次扫描：${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function getAuditBuckets() {
+  const d = auditData || {};
+  const ignoredSet = new Set((d.ignored || []).map((x) => x.toLowerCase()));
+  const unfollowedAll = (d.unfollowedMe || []).filter((u) => !ignoredSet.has(u.username.toLowerCase()));
+  const nonFollowersAll = (d.nonFollowers || []).filter((u) => !ignoredSet.has(u.username.toLowerCase()));
+  return { unfollowedAll, nonFollowersAll, ignoredSet };
+}
+
+function getAuditVisibleItems() {
+  const { unfollowedAll, nonFollowersAll } = getAuditBuckets();
+  const base = auditSubTab === 'unfollowed' ? unfollowedAll : nonFollowersAll;
+  const onlyV = $('a-onlyVerified').checked;
+  const kw = $('a-search').value.trim().toLowerCase();
+  return base.filter((u) => {
+    if (onlyV && !u.verified) return false;
+    if (kw) {
+      const hay = `${u.name || ''} @${u.username || ''}`.toLowerCase();
+      if (!hay.includes(kw)) return false;
+    }
+    return true;
+  });
+}
+
+function updateAuditBatchBar() {
+  const visible = getAuditVisibleItems();
+  const visibleKeys = new Set(visible.map((u) => u.username.toLowerCase()));
+  // 移除已不在当前视图里的选中项
+  for (const k of [...auditSelected]) {
+    if (!visibleKeys.has(k)) auditSelected.delete(k);
+  }
+  const bar = $('a-batch-bar');
+  if (!visible.length) {
+    bar.classList.add('hidden');
+    return;
+  }
+  bar.classList.remove('hidden');
+  $('a-sel-cnt').textContent = auditSelected.size;
+  $('a-select-all').checked = visible.length > 0 && auditSelected.size === visible.length;
+  $('a-batch-ignore').disabled = auditSelected.size === 0;
+  $('a-batch-unfollow').disabled = isTaskRunning || auditSelected.size === 0;
+}
+
+async function saveAuditUiPrefs() {
+  const prev = (await chrome.storage.local.get('followFreeUiCfg')).followFreeUiCfg || {};
+  const auditCfg = {
+    scanLimit: num('a-scanLimit', 500, 2000),
+    onlyVerified: $('a-onlyVerified').checked,
+    subTab: auditSubTab,
+  };
+  await chrome.storage.local.set({ followFreeUiCfg: { ...prev, audit: auditCfg } });
+}
+
+async function ignoreAuditUsers(usernames) {
+  const { followFreeAuditData } = await chrome.storage.local.get('followFreeAuditData');
+  const d = followFreeAuditData || { nonFollowers: [], unfollowedMe: [], knownFollowers: {}, ignored: [] };
+  const set = new Set((d.ignored || []).map((x) => x.toLowerCase()));
+  for (const u of usernames) {
+    const k = (u || '').toLowerCase();
+    if (k) {
+      set.add(k);
+      auditSelected.delete(k);
+    }
+  }
+  const next = { ...d, ignored: [...set] };
+  auditData = next;
+  await chrome.storage.local.set({ followFreeAuditData: next });
+  renderAuditPanel();
+  showToast(usernames.length === 1 ? `已忽略 @${usernames[0]}` : `已忽略 ${usernames.length} 个账号`, 'ok');
+}
+
+async function unfollowSingleAuditUser(rec, btnEl) {
+  btnEl.disabled = true;
+  const origText = btnEl.textContent;
+  btnEl.textContent = '…';
+  try {
+    const tab = await activeXTab();
+    await waitForTabReady(tab.id);
+    const res = await sendToTab(tab.id, {
+      type: 'FOLLOW_FREE_UNFOLLOW_ONE',
+      target: { userId: rec.userId, username: rec.username },
+    });
+    if (res && res.ok) {
+      auditSelected.delete(rec.username.toLowerCase());
+      showToast(`已取关 @${rec.username}`, 'ok');
+    } else {
+      btnEl.disabled = false;
+      btnEl.textContent = origText;
+      showToast(`取关失败：${(res && res.message) || '未知错误'}`, 'error');
+    }
+  } catch {
+    btnEl.disabled = false;
+    btnEl.textContent = origText;
+    showToast('脚本未注入，请刷新 X 页面后再试', 'error');
+  }
+}
+
+function renderAuditPanel() {
+  const { unfollowedAll, nonFollowersAll, ignoredSet } = getAuditBuckets();
+  const onlyV = $('a-onlyVerified').checked;
+
+  const unfVerified = unfollowedAll.filter((u) => u.verified).length;
+  const nonVerified = nonFollowersAll.filter((u) => u.verified).length;
+
+  $('a-sub-unfollowed').classList.toggle('active', auditSubTab === 'unfollowed');
+  $('a-sub-nonfollowers').classList.toggle('active', auditSubTab === 'nonfollowers');
+  $('a-cnt-unfollowed').textContent = onlyV ? unfVerified : unfollowedAll.length;
+  $('a-cnt-nonfollowers').textContent = onlyV ? nonVerified : nonFollowersAll.length;
+
+  $('a-updated').textContent = formatTime(auditData && auditData.updatedAt);
+  const ignWrap = $('a-ignored-wrap');
+  if (ignoredSet.size > 0) {
+    ignWrap.classList.remove('hidden');
+    $('a-ignored-cnt').textContent = ignoredSet.size;
+  } else {
+    ignWrap.classList.add('hidden');
+  }
+
+  const summary = $('a-summary');
+  if (!auditData || !auditData.updatedAt) {
+    summary.textContent = '尚未扫描。点击下方「扫描 / 刷新名单」即可分析你关注了但未回关的账号；首次扫描后会建立快照基准，下次再扫可自动检出「取关了我」的账号。结果已保存在本地，不用每次都重新扫描。';
+  } else if (auditSubTab === 'nonfollowers') {
+    const modeHint = onlyV
+      ? '当前只显示蓝V，取消勾选“仅蓝V”可看全部。'
+      : '当前显示全部，勾选“仅蓝V”可只看蓝V。';
+    summary.textContent = `你关注了、但目前没有关注你的账号（包括从来没回关的）：共 ${nonFollowersAll.length} 个，其中蓝V ${nonVerified} 个。${modeHint}结果已保存，打开面板就能看，不用每次都重新扫描。`;
+  } else {
+    const modeHint = onlyV
+      ? '当前只显示蓝V，取消勾选“仅蓝V”可看全部。'
+      : '当前显示全部，勾选“仅蓝V”可只看蓝V。';
+    summary.textContent = unfollowedAll.length
+      ? `上次扫描时关注了你、本次发现已取关你的账号：共 ${unfollowedAll.length} 个，其中蓝V ${unfVerified} 个。${modeHint}结果已保存，打开面板就能看。`
+      : '暂未检测到取关了你的账号。每次点击「扫描 / 刷新名单」时，会自动对比上次保存的互关快照，揪出悄悄取关你的人。';
+  }
+
+  const listEl = $('a-list');
+  const visible = getAuditVisibleItems();
+  listEl.textContent = '';
+
+  if (!visible.length) {
+    const empty = document.createElement('div');
+    empty.className = 'audit-empty';
+    empty.textContent = !auditData || !auditData.updatedAt
+      ? '点击上方「扫描 / 刷新名单」开始检测'
+      : (auditSubTab === 'unfollowed' ? '目前没有取关了你的账号' : '没有符合当前筛选条件的账号');
+    listEl.appendChild(empty);
+    updateAuditBatchBar();
+    return;
+  }
+
+  const frag = document.createDocumentFragment();
+  for (const rec of visible) {
+    const key = rec.username.toLowerCase();
+    const row = document.createElement('div');
+    row.className = 'audit-item';
+
+    const chk = document.createElement('input');
+    chk.type = 'checkbox';
+    chk.className = 'audit-item-chk';
+    chk.checked = auditSelected.has(key);
+    chk.onchange = () => {
+      if (chk.checked) auditSelected.add(key);
+      else auditSelected.delete(key);
+      updateAuditBatchBar();
+    };
+    row.appendChild(chk);
+
+    const avWrap = document.createElement('div');
+    avWrap.className = 'audit-avatar-wrap';
+    const initial = ((rec.name || rec.username || '?')[0] || '?').toUpperCase();
+    if (rec.avatar) {
+      const img = document.createElement('img');
+      img.src = rec.avatar;
+      img.alt = rec.username;
+      img.loading = 'lazy';
+      img.onerror = () => { img.remove(); avWrap.textContent = initial; };
+      avWrap.appendChild(img);
+    } else {
+      avWrap.textContent = initial;
+    }
+    row.appendChild(avWrap);
+
+    const info = document.createElement('div');
+    info.className = 'audit-info';
+
+    const nameRow = document.createElement('div');
+    nameRow.className = 'audit-name-row';
+    const nameEl = document.createElement('span');
+    nameEl.className = 'audit-name';
+    nameEl.textContent = rec.name || rec.username;
+    nameRow.appendChild(nameEl);
+    if (rec.verified) {
+      const vSpan = document.createElement('span');
+      vSpan.innerHTML = VERIFIED_SVG;
+      nameRow.appendChild(vSpan.firstChild);
+    }
+    info.appendChild(nameRow);
+
+    const handle = document.createElement('a');
+    handle.className = 'audit-handle';
+    handle.href = `https://x.com/${encodeURIComponent(rec.username)}`;
+    handle.textContent = `@${rec.username}`;
+    handle.onclick = (e) => {
+      e.preventDefault();
+      chrome.tabs.create({ url: `https://x.com/${encodeURIComponent(rec.username)}` });
+    };
+    info.appendChild(handle);
+
+    if (rec.detectedAt && auditSubTab === 'unfollowed') {
+      const sub = document.createElement('div');
+      sub.className = 'audit-submeta';
+      const dt = new Date(rec.detectedAt);
+      sub.textContent = `检出于 ${dt.getMonth() + 1}/${dt.getDate()} ${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}`;
+      info.appendChild(sub);
+    }
+    row.appendChild(info);
+
+    const actions = document.createElement('div');
+    actions.className = 'audit-actions';
+
+    const btnUnf = document.createElement('button');
+    btnUnf.type = 'button';
+    btnUnf.className = 'pill-btn pill-unfollow';
+    btnUnf.textContent = '取关';
+    btnUnf.onclick = () => unfollowSingleAuditUser(rec, btnUnf);
+
+    const btnIgn = document.createElement('button');
+    btnIgn.type = 'button';
+    btnIgn.className = 'pill-btn pill-ignore';
+    btnIgn.textContent = '忽略';
+    btnIgn.onclick = () => ignoreAuditUsers([rec.username]);
+
+    actions.appendChild(btnUnf);
+    actions.appendChild(btnIgn);
+    row.appendChild(actions);
+
+    frag.appendChild(row);
+  }
+  listEl.appendChild(frag);
+  updateAuditBatchBar();
+}
+
+async function loadAuditData() {
+  const { followFreeAuditData } = await chrome.storage.local.get('followFreeAuditData');
+  auditData = followFreeAuditData || null;
+  renderAuditPanel();
+}
+
+$('a-sub-unfollowed').onclick = () => {
+  auditSubTab = 'unfollowed';
+  auditSelected.clear();
+  renderAuditPanel();
+  saveAuditUiPrefs();
+};
+$('a-sub-nonfollowers').onclick = () => {
+  auditSubTab = 'nonfollowers';
+  auditSelected.clear();
+  renderAuditPanel();
+  saveAuditUiPrefs();
+};
+$('a-onlyVerified').onchange = () => {
+  renderAuditPanel();
+  saveAuditUiPrefs();
+};
+$('a-search').oninput = () => renderAuditPanel();
+
+$('a-select-all').onchange = () => {
+  const visible = getAuditVisibleItems();
+  if ($('a-select-all').checked) {
+    for (const u of visible) auditSelected.add(u.username.toLowerCase());
+  } else {
+    auditSelected.clear();
+  }
+  renderAuditPanel();
+};
+
+$('a-batch-ignore').onclick = () => {
+  if (!auditSelected.size) return;
+  ignoreAuditUsers([...auditSelected]);
+};
+
+$('a-batch-unfollow').onclick = async () => {
+  if (!auditSelected.size) return;
+  const visible = getAuditVisibleItems();
+  const targets = visible
+    .filter((u) => auditSelected.has(u.username.toLowerCase()))
+    .map((u) => ({ username: u.username, userId: u.userId }));
+  if (!targets.length) return;
+  const prev = (await chrome.storage.local.get('followFreeUiCfg')).followFreeUiCfg || {};
+  await chrome.storage.local.set({ followFreeUiCfg: { ...prev, lastTab: 'audit' }, followFreeStopSignal: 0 });
+  const tab = await activeXTab();
+  await waitForTabReady(tab.id);
+  try {
+    const res = await sendToTab(tab.id, {
+      type: 'FOLLOW_FREE_START',
+      mode: 'audit_unfollow',
+      cfg: { targets, maxPerWindow: 15, intervalSec: 0 },
+    });
+    if (res && res.ok === false && res.reason === 'already_running') {
+      showToast('当前已有任务正在运行，请先停止后再试', 'error');
+    } else {
+      auditSelected.clear();
+      renderAuditPanel();
+      showToast(`已启动批量安全取关（${targets.length} 人）`, 'ok');
+    }
+  } catch {
+    showToast('脚本未注入，请按 F5 刷新 X 页面后再试', 'error');
+  }
+};
+
+$('a-scan').onclick = async () => {
+  const cfg = { scanLimit: num('a-scanLimit', 500, 2000) };
+  await saveAuditUiPrefs();
+  const prev = (await chrome.storage.local.get('followFreeUiCfg')).followFreeUiCfg || {};
+  await chrome.storage.local.set({ followFreeUiCfg: { ...prev, lastTab: 'audit' }, followFreeStopSignal: 0 });
+  const tab = await activeXTab();
+  await waitForTabReady(tab.id);
+  try {
+    const res = await sendToTab(tab.id, { type: 'FOLLOW_FREE_START', mode: 'audit', cfg });
+    if (res && res.ok === false && res.reason === 'already_running') {
+      showToast('当前已有任务正在运行，请先停止后再试', 'error');
+    }
+  } catch {
+    showToast('脚本未注入，请按 F5 刷新 X 页面后再试', 'error');
+  }
+};
+
+$('a-ignored-reset').onclick = async () => {
+  if (!auditData) return;
+  const next = { ...auditData, ignored: [] };
+  auditData = next;
+  await chrome.storage.local.set({ followFreeAuditData: next });
+  renderAuditPanel();
+  showToast('已恢复全部被忽略账号', 'ok');
+};
 
 // 实时监听 storage 变更，替代盲目定时轮询
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== 'local') return;
   if (changes.followFreeProgress) renderProgressData(changes.followFreeProgress.newValue);
   if (changes.followFreeBlocklist) loadBlocklist();
+  if (changes.followFreeAuditData) {
+    auditData = changes.followFreeAuditData.newValue || null;
+    renderAuditPanel();
+  }
 });
 
 (async () => {
@@ -393,5 +758,6 @@ chrome.storage.onChanged.addListener((changes, area) => {
   refreshAccount();
   renderProgress();
   loadBlocklist();
+  loadAuditData();
   checkUpdate();
 })();

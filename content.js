@@ -170,8 +170,11 @@
     }
   }
 
-  async function friendshipsDestroy(userId) {
-    const body = new URLSearchParams({ user_id: userId });
+  async function friendshipsDestroy(target) {
+    const body = new URLSearchParams();
+    if (typeof target === 'string') body.set('user_id', target);
+    else if (target && target.userId) body.set('user_id', target.userId);
+    else if (target && target.username) body.set('screen_name', target.username);
     try {
       const res = await xFetch('friendships/destroy.json', { method: 'POST', body });
       return parseXResponse(res);
@@ -239,6 +242,21 @@
         ? 'not-following'
         : '';
     const verified = !!row.querySelector('[data-testid="icon-verified"]');
+    // 提取头像和显示名，供「掉粉/未回关」可视化面板展示
+    const avatarImg = row.querySelector('img[src*="profile_images"]') || row.querySelector('img[src*="pbs.twimg.com"]');
+    const avatar = avatarImg ? (avatarImg.getAttribute('src') || '') : '';
+    let name = '';
+    const lowerUser = username.toLowerCase();
+    for (const a of links) {
+      const href = (a.getAttribute('href') || '').toLowerCase();
+      if (href !== '/' + lowerUser) continue;
+      const txt = (a.textContent || '').trim();
+      if (txt && !txt.startsWith('@') && txt.toLowerCase() !== '@' + lowerUser) {
+        name = txt;
+        break;
+      }
+    }
+    if (!name) name = username;
     // 优先认 X 官方的 userFollowIndicator 属性（跨语言稳定），再兜底匹配独立标签文案
     let followsYou = !!row.querySelector('[data-testid="userFollowIndicator"]');
     if (!followsYou) {
@@ -249,7 +267,7 @@
         }
       }
     }
-    return { username, userId, state, verified, followsYou };
+    return { username, userId, name, avatar, state, verified, followsYou };
   }
 
   async function scanList({ limit, onCandidate, onBatch }) {
@@ -815,6 +833,156 @@
     await logLine(`通知清理结束：已关闭 ${acted} 人，本来就是关的 ${alreadyOff} 人，失败 ${failed} 人${failedNames.length ? `（如 @${failedNames.join('、@')}）` : ''}。`);
   }
 
+  // 从持久化审计名单中移除已取关账号
+  async function removeFromAuditList(username) {
+    const key = (username || '').toLowerCase();
+    if (!key) return;
+    const { followFreeAuditData } = await storeGet('followFreeAuditData');
+    if (!followFreeAuditData) return;
+    const nonFollowers = (followFreeAuditData.nonFollowers || []).filter((u) => u.username.toLowerCase() !== key);
+    const unfollowedMe = (followFreeAuditData.unfollowedMe || []).filter((u) => u.username.toLowerCase() !== key);
+    const knownFollowers = { ...(followFreeAuditData.knownFollowers || {}) };
+    delete knownFollowers[key];
+    await storeSet({
+      followFreeAuditData: { ...followFreeAuditData, nonFollowers, unfollowedMe, knownFollowers },
+    });
+  }
+
+  // 关系审计扫描：扫正在关注列表，对比上次互关快照，生成并持久化「取关了我」与「未回关」名单
+  async function runAuditScan(cfg) {
+    const me = await waitForMyUsername();
+    if (!me) {
+      await setProgress({ phase: 'error', running: false });
+      await logLine('没识别到当前账号，请先在 𝕏 页面停留几秒再试。');
+      return;
+    }
+    if (!location.pathname.endsWith('/following')) {
+      await redirectForTask(
+        'audit',
+        cfg,
+        `${location.origin}/${me}/following`,
+        '/following',
+        '正在跳转到你的正在关注列表进行关系扫描…',
+      );
+      return;
+    }
+    await setProgress({ mode: 'audit', phase: 'scanning', checked: 0, acted: 0, failed: 0, skipped: 0, list: [] });
+    await logLine(`开始扫描正在关注以生成「取关了我 / 未回关」名单（上限 ${cfg.scanLimit} 人）…`);
+    const rows = await scanList({
+      limit: cfg.scanLimit,
+      onBatch: async (count) => { await setProgress({ checked: count }); },
+    });
+    if (await checkStop()) {
+      await setProgress({ phase: 'done', running: false });
+      await logLine('已手动停止。');
+      return;
+    }
+    const { followFreeAuditData } = await storeGet('followFreeAuditData');
+    const oldAudit = followFreeAuditData || {};
+    const prevKnown = oldAudit.knownFollowers || {};
+    const nextKnown = { ...prevKnown };
+    const unfollowedMap = {};
+    for (const item of (oldAudit.unfollowedMe || [])) {
+      if (item && item.username) unfollowedMap[item.username.toLowerCase()] = item;
+    }
+    const nonFollowers = [];
+    let newlyUnfollowed = 0;
+    const now = Date.now();
+    for (const rec of rows) {
+      const key = rec.username.toLowerCase();
+      const item = {
+        username: rec.username,
+        userId: rec.userId || '',
+        name: rec.name || rec.username,
+        avatar: rec.avatar || '',
+        verified: !!rec.verified,
+      };
+      if (rec.followsYou) {
+        nextKnown[key] = item;
+        if (unfollowedMap[key]) delete unfollowedMap[key];
+      } else {
+        nonFollowers.push(item);
+        if (prevKnown[key]) {
+          unfollowedMap[key] = { ...item, detectedAt: now };
+          delete nextKnown[key];
+          newlyUnfollowed += 1;
+        }
+      }
+    }
+    const unfollowedMe = Object.values(unfollowedMap).sort((a, b) => (b.detectedAt || 0) - (a.detectedAt || 0));
+    const auditData = {
+      updatedAt: now,
+      hasBaseline: true,
+      scannedCount: rows.length,
+      nonFollowers,
+      unfollowedMe,
+      knownFollowers: nextKnown,
+      ignored: Array.isArray(oldAudit.ignored) ? oldAudit.ignored : [],
+    };
+    await storeSet({ followFreeAuditData: auditData });
+    await setProgress({ phase: 'done', running: false, checked: rows.length, acted: nonFollowers.length });
+    await logLine(`关系扫描完成：共扫描 ${rows.length} 人，未回关 ${nonFollowers.length} 人，检出取关了我 ${unfollowedMe.length} 人${newlyUnfollowed ? `（本次新增 ${newlyUnfollowed} 人）` : ''}。结果已保存。`);
+  }
+
+  // 关系面板勾选批量安全取关（走 15 次/15 分钟限流 + 随机间隔 + 可随时停止）
+  async function runAuditBatchUnfollow(cfg) {
+    const targets = Array.isArray(cfg.targets) ? cfg.targets : [];
+    if (!targets.length) {
+      await setProgress({ phase: 'done', running: false });
+      return;
+    }
+    await setProgress({ mode: 'audit_unfollow', phase: 'acting', checked: targets.length, acted: 0, failed: 0, skipped: 0, list: [] });
+    await logLine(`开始批量取关已勾选的 ${targets.length} 个账号…`);
+    const { followFreeRecentUnfollows } = await storeGet('followFreeRecentUnfollows');
+    const recentUnfollows = pruneRecentUnfollows(followFreeRecentUnfollows);
+    let acted = 0;
+    for (const rec of targets) {
+      if (await checkStop()) { await logLine('已手动停止。'); break; }
+      if (!(await waitForWindowSlot('unfollow', cfg.maxPerWindow || 15))) {
+        if (await checkStop()) await logLine('已手动停止。');
+        break;
+      }
+      const r = await friendshipsDestroy(rec);
+      if (!r.ok) {
+        await setProgress({ failed: (progress.failed || 0) + 1 });
+        await logLine(`取关 @${rec.username} 失败：${r.message}`);
+        if (r.rateLimited) { await logLine('𝕏 返回限流，本轮结束。等 15 分钟后再跑。'); break; }
+        continue;
+      }
+      acted += 1;
+      recentUnfollows[rec.username.toLowerCase()] = Date.now();
+      await recordAction('unfollow');
+      await recordUnfollowHistory(rec.username);
+      await removeFromAuditList(rec.username);
+      await setProgress({ acted, list: [...(progress.list || []), rec.username] });
+      await logLine(`✅ 已取关 @${rec.username}（${acted}/${targets.length}）`);
+      if (acted < targets.length) {
+        if (!(await interruptibleSleep(actionDelayMs(cfg)))) {
+          await logLine('已手动停止。');
+          break;
+        }
+      }
+    }
+    await storeSet({ followFreeRecentUnfollows: recentUnfollows });
+    await setProgress({ phase: 'done', running: false });
+    await logLine(`批量取关结束：成功 ${acted}，失败 ${progress.failed || 0}。`);
+  }
+
+  // 关系面板单人即时取关
+  async function unfollowOneDirect(target) {
+    const r = await friendshipsDestroy(target);
+    if (!r.ok) return r;
+    const { followFreeRecentUnfollows, followFreeBlocklist } = await storeGet(['followFreeRecentUnfollows', 'followFreeBlocklist']);
+    S.blocklist = followFreeBlocklist || {};
+    const recentUnfollows = pruneRecentUnfollows(followFreeRecentUnfollows);
+    recentUnfollows[target.username.toLowerCase()] = Date.now();
+    await storeSet({ followFreeRecentUnfollows: recentUnfollows });
+    await recordAction('unfollow');
+    await recordUnfollowHistory(target.username);
+    await removeFromAuditList(target.username);
+    return { ok: true };
+  }
+
   async function startTask(mode, cfg) {
     if (S.running) return;
     S.running = true;
@@ -829,6 +997,8 @@
       if (mode === 'follow') await runFollowBack(cfg);
       else if (mode === 'keyword') await runKeywordFollow(cfg);
       else if (mode === 'notify') await runNotifyCleanup(cfg);
+      else if (mode === 'audit') await runAuditScan(cfg);
+      else if (mode === 'audit_unfollow') await runAuditBatchUnfollow(cfg);
       else await runUnfollow(cfg);
     } catch (e) {
       await logLine('任务异常停止：' + (e && e.message ? e.message : String(e)));
@@ -846,6 +1016,10 @@
         startTask(msg.mode, msg.cfg);
         sendResponse({ ok: true });
       }
+    } else if (msg && msg.type === 'FOLLOW_FREE_UNFOLLOW_ONE') {
+      unfollowOneDirect(msg.target).then(sendResponse).catch((e) => {
+        sendResponse({ ok: false, message: e && e.message ? e.message : String(e) });
+      });
     } else if (msg && msg.type === 'FOLLOW_FREE_WHO_AM_I') {
       sendResponse({ username: myUsername(), userId: myUserId() });
     }

@@ -11,7 +11,7 @@
   --ok: #17803d;
 }
 body {
-  width: 398px;
+  width: 424px;
   margin: 0;
   background: var(--page);
   color: var(--ink);
@@ -60,13 +60,14 @@ body {
   background: #e8eaec; border-radius: 999px;
 }
 .tab {
-  position: relative; flex: 1; padding: 7px 8px; border: 0; border-radius: 999px;
-  background: transparent; color: #5f6871; font: inherit; font-weight: 700; cursor: pointer;
+  position: relative; flex: 1; padding: 7px 4px; border: 0; border-radius: 999px;
+  background: transparent; color: #5f6871; font: inherit; font-size: 12px; font-weight: 700;
+  white-space: nowrap; cursor: pointer;
 }
 .tab.active { background: #050505; color: var(--gold-light); box-shadow: 0 3px 10px rgba(0,0,0,.18); }
 .badge-new {
-  position: absolute; top: 1px; right: 7px; padding: 0 5px; border-radius: 999px;
-  background: var(--danger); color: #fff; font-size: 9px; font-weight: 800; line-height: 1.6;
+  position: absolute; top: -1px; right: 2px; padding: 0 4px; border-radius: 999px;
+  background: var(--danger); color: #fff; font-size: 9px; font-weight: 800; line-height: 1.5;
 }
 main { padding: 10px 12px 0; }
 .card {
@@ -155,3 +156,213 @@ footer { padding: 0 14px 13px; color: #929aa3; font-size: 11px; text-align: cent
 .star-line { margin: 13px 0 2px; color: #2d3339; font-size: 12px; font-weight: 700; text-align: center; }
 .terms summary { color: #5d6873; font-size: 12px; font-weight: 700; cursor: pointer; }
 .terms p { margin: 7px 0 0; color: #7b838c; font-size: 11px; line-height: 1.6; }
+
+/* 掉粉 / 未回关关系审计面板 */
+.audit-card { padding: 0; overflow: hidden; }
+.audit-subtabs {
+  display: flex;
+  border-bottom: 1px solid var(--line);
+  background: #fff;
+}
+.audit-subtab {
+  flex: 1;
+  position: relative;
+  padding: 12px 8px;
+  border: 0;
+  background: transparent;
+  color: #536471;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.audit-subtab.active { color: var(--ink); }
+.audit-subtab.active::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: #1d9bf0;
+  border-radius: 3px 3px 0 0;
+}
+.audit-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 14px 8px;
+}
+.audit-verified-chk {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.audit-verified-chk input { width: 15px; height: 15px; margin: 0; accent-color: #1d9bf0; }
+.audit-search {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 12px;
+  border: 1px solid #e1e4e8;
+  border-radius: 999px;
+  background: #fbfbfb;
+  font: inherit;
+  font-size: 12px;
+  outline: none;
+}
+.audit-search:focus { border-color: #1d9bf0; background: #fff; }
+.audit-summary {
+  margin: 4px 14px 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #f4f6f8;
+  color: #536471;
+  font-size: 12px;
+  line-height: 1.55;
+}
+.audit-scan-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 14px 8px;
+}
+.audit-limit {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.audit-limit input {
+  width: 66px;
+  padding: 6px 6px;
+  border: 1px solid #cfd4d9;
+  border-radius: 9px;
+  background: #fbfbfb;
+  font: inherit;
+  text-align: center;
+  outline: none;
+}
+.audit-scan-btn { margin-top: 0 !important; flex: 1; padding: 7px 12px !important; }
+.audit-meta-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 14px 8px;
+  color: #8a94a0;
+  font-size: 11px;
+}
+.audit-batch-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 14px;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  background: #fafbfc;
+}
+.audit-select-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #536471;
+  cursor: pointer;
+}
+.audit-select-all input { width: 15px; height: 15px; margin: 0; accent-color: #1d9bf0; }
+.audit-batch-actions { display: flex; gap: 6px; }
+.audit-list {
+  max-height: 356px;
+  overflow-y: auto;
+  border-top: 1px solid var(--line);
+}
+.audit-empty {
+  padding: 28px 16px;
+  text-align: center;
+  color: #8a94a0;
+  font-size: 12px;
+}
+.audit-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-bottom: 1px solid #f0f2f4;
+  background: #fff;
+}
+.audit-item:last-child { border-bottom: 0; }
+.audit-item:hover { background: #fafbfc; }
+.audit-item-chk { width: 15px; height: 15px; margin: 0; flex-shrink: 0; accent-color: #1d9bf0; cursor: pointer; }
+.audit-avatar-wrap {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #e8eef3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #536471;
+  font-weight: 800;
+  font-size: 15px;
+}
+.audit-avatar-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.audit-info { flex: 1; min-width: 0; }
+.audit-name-row { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.audit-name {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.audit-v-icon { width: 15px; height: 15px; flex-shrink: 0; }
+.audit-handle {
+  display: inline-block;
+  max-width: 100%;
+  color: #536471;
+  font-size: 12px;
+  text-decoration: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.audit-handle:hover { color: #1d9bf0; text-decoration: underline; }
+.audit-submeta { color: #8a94a0; font-size: 11px; margin-top: 1px; }
+.audit-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex-shrink: 0;
+}
+.pill-btn {
+  min-width: 56px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.35;
+  cursor: pointer;
+}
+.pill-unfollow {
+  border: 1px solid #f4bcc8;
+  background: #fff;
+  color: #e0245e;
+}
+.pill-unfollow:hover:not(:disabled) { background: #fff0f4; border-color: #e0245e; }
+.pill-ignore {
+  border: 1px solid #e6e9ec;
+  background: #f5f6f7;
+  color: #2d3339;
+}
+.pill-ignore:hover:not(:disabled) { background: #e9ecef; }

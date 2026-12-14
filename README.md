@@ -6,7 +6,7 @@
 
 **𝕏 涨粉与关系管理助手：一键回关 · 取关清理 · 关键词关注 · 通知清理**
 
-[![Version](https://img.shields.io/badge/version-v1.1.0-d4a017?style=for-the-badge)](https://github.com/lucaisgrowing/followfree-x/releases/tag/v1.1.0)
+[![Version](https://img.shields.io/badge/version-v1.2.0-d4a017?style=for-the-badge)](https://github.com/lucaisgrowing/followfree-x/releases/tag/v1.2.0)
 [![Chrome MV3](https://img.shields.io/badge/Chrome-Manifest%20V3-0f1419?style=for-the-badge&logo=googlechrome&logoColor=white)](#快速安装)
 [![Local Only](https://img.shields.io/badge/Privacy-100%25%20本地运行-17803d?style=for-the-badge)](#隐私与风控机制)
 [![License: MIT](https://img.shields.io/badge/License-MIT-d4a017?style=for-the-badge)](LICENSE)
@@ -26,7 +26,8 @@
 | :--- | :--- | :--- |
 | **回关粉丝** | 扫描「已认证粉丝」或「全部粉丝」，自动回关尚未关注的粉丝 | 蓝 V / 全量切换 · 关注后只读复核 · 自动关对方发帖铃铛 |
 | **取关清理** | 扫描「正在关注」，按条件筛出未回关 / 无蓝 V 账号批量取关 | 跳过列表前 N 位 · 白名单保护 · **只扫不取关 + 导出 CSV** |
-| **关键词关注** `新` | 按话题 / 关键词采集「发帖作者」或「用户资料」并批量关注 | 最新 / 热门排序 · 时间范围 · 最低点赞数 · 仅蓝 V 筛选 |
+| **掉粉检测** `新` | 可视化列出「取关了我」与「未回关」账号，支持逐个或勾选批量处理 | 快照对比检出掉粉 · 仅蓝 V / 搜索过滤 · 一键取关/忽略 · 本地持久化免重扫 |
+| **关键词关注** | 按话题 / 关键词采集「发帖作者」或「用户资料」并批量关注 | 最新 / 热门排序 · 时间范围 · 最低点赞数 · 仅蓝 V 筛选 |
 | **通知清理** | 批量检查并关闭正在关注账号的发帖提醒铃铛，不取关任何人 | 独立限流窗口 · 已关闭自动跳过 · 保留转帖可见 |
 | **永久拉黑** | 同一账号关注/取关各满 5 次自动拉黑，永不反复横跳 | 面板可视化管理 · 支持手动增删 · 保留未满次计数 |
 
@@ -35,14 +36,16 @@
 <table>
   <thead>
     <tr>
-      <th align="center" width="25%">回关粉丝</th>
-      <th align="center" width="25%">取关清理</th>
-      <th align="center" width="25%">关键词关注</th>
-      <th align="center" width="25%">通知清理</th>
+      <th align="center" width="20%">掉粉检测（新）</th>
+      <th align="center" width="20%">回关粉丝</th>
+      <th align="center" width="20%">取关清理</th>
+      <th align="center" width="20%">关键词关注</th>
+      <th align="center" width="20%">通知清理</th>
     </tr>
   </thead>
   <tbody>
     <tr>
+      <td align="center" valign="top"><img src="screenshots/audit-panel-120.png" width="100%" alt="掉粉检测面板"></td>
       <td align="center" valign="top"><img src="screenshots/follow-panel-110.png" width="100%" alt="回关粉丝面板"></td>
       <td align="center" valign="top"><img src="screenshots/unfollow-panel-110.png" width="100%" alt="取关清理面板"></td>
       <td align="center" valign="top"><img src="screenshots/keyword-panel-110.png" width="100%" alt="关键词关注面板"></td>
@@ -142,7 +145,7 @@ followfree-x/
 
 <div align="center">
 
-当前版本：**v1.1.0**（2026-12-03）· 完整变更记录见 [CHANGELOG.md](CHANGELOG.md)
+当前版本：**v1.2.0**（2026-12-14）· 完整变更记录见 [CHANGELOG.md](CHANGELOG.md)
 
 如果这个项目对你有帮助，欢迎点一个 **Star ⭐** 支持一下！
 
