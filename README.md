@@ -6,7 +6,7 @@
 
 **𝕏 涨粉与关系管理助手：一键回关 · 取关清理 · 关键词关注 · 通知清理**
 
-[![Version](https://img.shields.io/badge/version-v1.2.2-d4a017?style=for-the-badge)](https://github.com/lucaisgrowing/followfree-x/releases/tag/v1.2.2)
+[![Version](https://img.shields.io/badge/version-v1.2.3-d4a017?style=for-the-badge)](https://github.com/lucaisgrowing/followfree-x/releases/tag/v1.2.3)
 [![Chrome MV3](https://img.shields.io/badge/Chrome-Manifest%20V3-0f1419?style=for-the-badge&logo=googlechrome&logoColor=white)](#快速安装)
 [![Local Only](https://img.shields.io/badge/Privacy-100%25%20本地运行-17803d?style=for-the-badge)](#隐私与风控机制)
 [![License: MIT](https://img.shields.io/badge/License-MIT-d4a017?style=for-the-badge)](LICENSE)
@@ -145,7 +145,7 @@ followfree-x/
 
 <div align="center">
 
-当前版本：**v1.2.2**（2026-12-14）· 完整变更记录见 [CHANGELOG.md](CHANGELOG.md)
+当前版本：**v1.2.3**（2026-12-14）· 完整变更记录见 [CHANGELOG.md](CHANGELOG.md)
 
 如果这个项目对你有帮助，欢迎点一个 **Star ⭐** 支持一下！
 

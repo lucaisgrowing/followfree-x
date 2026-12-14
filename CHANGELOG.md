@@ -2,6 +2,15 @@
 
 本项目遵循语义化版本：主版本号表示不兼容变化，次版本号表示新增功能，修订号表示问题修复和界面、文档调整。
 
+## [1.2.3] - 2026-12-14
+
+### 修复
+
+- **全面适配新版 𝕏 前端（移除 `data-testid` 改版）**：
+  - **自动识别当前账号**：不再依赖旧版 `AppTabBar_Profile_Link`，直接从新版左侧导航栏 `aria-label="Profile"`（多语言）及单段用户名链接自动识别当前登录账号。
+  - **修复列表扫描出 0 人**：新版 𝕏 移除了 `UserCell`、`icon-verified` 与 `*-follow` / `*-unfollow` 的 `data-testid`；现改为兼容新旧两版 DOM，通过关注/取关按钮的 `aria-label`（如 `Unfollow @xxx` / `Follow @xxx`）精确定位单条用户行，并通过 `aria-label="Verified account"` 等属性识别蓝 V。
+  - **移除对 DOM `userId` 的强依赖**：回关、取关清理、关键词关注与掉粉检测均支持在无 DOM `userId` 时直接按 `screen_name` 调用接口，并同步适配新版帖子流作者提取。
+
 ## [1.2.2] - 2026-12-14
 
 ### 修复

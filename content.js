@@ -9,12 +9,25 @@
   const BLOCK_THRESHOLD = 5;
 
   const RESERVED_PATHS = new Set([
-    'home', 'explore', 'notifications', 'messages', 'search', 'settings', 'i', 'compose', 'bookmarks', 'lists',
+    'home', 'explore', 'notifications', 'messages', 'search', 'settings', 'i', 'compose',
+    'bookmarks', 'lists', 'tos', 'privacy', 'jobs', 'communities', 'premium', 'grok',
+    'money', 'chat', 'calls', 'history', 'articles', 'logout', 'login', 'signup',
+  ]);
+  const PROFILE_ARIA_LABELS = new Set([
+    'profile', '个人资料', '個人資料', 'プロフィール', '프로필', 'perfil', 'profil', 'профиль',
   ]);
   const FOLLOW_YOU_LABELS = new Set([
-    'Follows you', '关注你', '关注了你', '關注你', '關注了你', '跟隨你',
-    'Te sigue', 'Se abona a ti', 'Vous suit', 'Folgt dir', 'Segue você',
-    'フォローされています', '나를 팔로우합니다', 'Читает вас',
+    'follows you', '关注你', '关注了你', '關注你', '關注了你', '跟隨你',
+    'te sigue', 'se abona a ti', 'vous suit', 'folgt dir', 'segue você',
+    'フォローされています', '나를 팔로우합니다', 'читает вас',
+  ]);
+  const FOLLOWING_BTN_TEXTS = new Set([
+    'following', 'unfollow', 'pending', '正在关注', '取消关注', '正在關注', '取消關注',
+    '跟隨中', 'フォロー中', 'フォロー解除', '팔로잉', '언팔로우', 'siguiendo', 'abonné',
+  ]);
+  const FOLLOW_BTN_TEXTS = new Set([
+    'follow', 'follow back', '关注', '回关', '關注', '回關', '跟隨',
+    'フォロー', 'フォローバック', '팔로우', '맞팔로우', 'seguir', 'suivre',
   ]);
 
   const S = {
@@ -101,6 +114,26 @@
     const href = link && link.getAttribute('href');
     if (href && /^\/[A-Za-z0-9_]{1,15}$/.test(href) && isValidHandle(href.slice(1))) {
       S.cachedUsername = href.slice(1);
+      S.cachedUserId = uid;
+      return S.cachedUsername;
+    }
+    // 适配新版 𝕏：移除 data-testid 后，左侧导航栏仍保留 <a href="/<handle>" aria-label="Profile">
+    const navLinks = document.querySelectorAll('header a[href^="/"], nav a[href^="/"]');
+    let navFallback = '';
+    for (const a of navLinks) {
+      const h = a.getAttribute('href') || '';
+      const mh = h.match(/^\/([A-Za-z0-9_]{1,15})$/);
+      if (!mh || !isValidHandle(mh[1])) continue;
+      const aria = (a.getAttribute('aria-label') || '').trim().toLowerCase();
+      if (PROFILE_ARIA_LABELS.has(aria)) {
+        S.cachedUsername = mh[1];
+        S.cachedUserId = uid;
+        return S.cachedUsername;
+      }
+      if (!navFallback) navFallback = mh[1];
+    }
+    if (navFallback) {
+      S.cachedUsername = navFallback;
       S.cachedUserId = uid;
       return S.cachedUsername;
     }
@@ -364,24 +397,114 @@
     }
   }
 
+  function isVerifiedIn(root) {
+    if (!root) return false;
+    if (root.querySelector('[data-testid="icon-verified"]')) return true;
+    return !!root.querySelector('[aria-label*="Verified" i], [aria-label*="认证"], [aria-label*="認證"], [aria-label*="認証"], [aria-label*="인증"], [aria-label*="Verificad" i], [aria-label*="Vérifié" i], [aria-label*="Verifiziert" i]');
+  }
+
+  function inspectFollowButton(btn) {
+    if (!btn) return null;
+    const testid = btn.getAttribute('data-testid') || '';
+    const aria = (btn.getAttribute('aria-label') || '').trim();
+    const ariaLower = aria.toLowerCase();
+    const txt = (btn.textContent || '').trim().toLowerCase();
+    const handleMatch = aria.match(/@([A-Za-z0-9_]{1,15})/);
+    const ariaHandle = handleMatch && isValidHandle(handleMatch[1]) ? handleMatch[1] : '';
+
+    let userId = '';
+    let state = '';
+    if (testid.endsWith('-following') || testid.endsWith('-unfollow')) {
+      userId = testid.split('-')[0];
+      state = 'following';
+    } else if (testid.endsWith('-follow')) {
+      userId = testid.split('-')[0];
+      state = 'not-following';
+    } else if (ariaHandle) {
+      if (
+        ariaLower.includes('unfollow') || ariaLower.includes('following')
+        || ariaLower.includes('取消关注') || ariaLower.includes('取消關注')
+        || ariaLower.includes('正在关注') || ariaLower.includes('正在關注')
+        || ariaLower.includes('フォロー解除') || ariaLower.includes('언팔로우')
+        || FOLLOWING_BTN_TEXTS.has(txt)
+      ) {
+        state = 'following';
+      } else if (
+        ariaLower.includes('follow') || ariaLower.includes('关注') || ariaLower.includes('關注')
+        || ariaLower.includes('フォロー') || ariaLower.includes('팔로우')
+        || FOLLOW_BTN_TEXTS.has(txt)
+      ) {
+        state = 'not-following';
+      }
+    }
+    if (!state) return null;
+    return { btn, userId, state, ariaHandle };
+  }
+
+  function findUserRows() {
+    const classic = document.querySelectorAll('[data-testid="UserCell"]');
+    if (classic.length > 0) return [...classic];
+    // 新版 𝕏 移除了 data-testid="UserCell"，改为从 main 内带 @handle 的关注/取关按钮向上定位单条用户行
+    const main = document.querySelector('main') || document;
+    const btns = [...main.querySelectorAll('button[aria-label*="@"], [role="button"][aria-label*="@"]')];
+    const rows = [];
+    const seenEls = new Set();
+    for (const btn of btns) {
+      const info = inspectFollowButton(btn);
+      if (!info || !info.ariaHandle) continue;
+      const targetHref = '/' + info.ariaHandle.toLowerCase();
+      let el = btn.parentElement;
+      let matched = null;
+      for (let depth = 0; depth < 12 && el && el !== main && el !== document.body; depth += 1) {
+        const hasSelfLink = [...el.querySelectorAll('a[href^="/"]')].some(
+          (a) => (a.getAttribute('href') || '').toLowerCase() === targetHref,
+        );
+        if (hasSelfLink) {
+          matched = el;
+          break;
+        }
+        el = el.parentElement;
+      }
+      if (!matched) continue;
+      // 再向上最多 3 层，确保把同属该用户的 bio / "Follows you" 标签包进来，且绝不跨入多用户容器
+      let best = matched;
+      for (let up = 0; up < 3 && best.parentElement && best.parentElement !== main && best.parentElement !== document.body; up += 1) {
+        const p = best.parentElement;
+        if (p.tagName === 'SECTION' || p.getAttribute('role') === 'region') break;
+        if (p.querySelector('a[href$="/following"], a[href$="/followers"], a[href$="/verified_followers"]')) break;
+        const followBtnsInP = [...p.querySelectorAll('button[aria-label*="@"], [role="button"][aria-label*="@"]')]
+          .filter((b) => inspectFollowButton(b));
+        if (followBtnsInP.length !== 1) break;
+        if (p.offsetHeight > 420) break;
+        best = p;
+      }
+      if (!seenEls.has(best)) {
+        seenEls.add(best);
+        rows.push(best);
+      }
+    }
+    return rows;
+  }
+
   function parseRow(row) {
+    let btnInfo = null;
+    for (const b of row.querySelectorAll('[data-testid$="-follow"], [data-testid$="-following"], [data-testid$="-unfollow"], button[aria-label*="@"], [role="button"][aria-label*="@"]')) {
+      btnInfo = inspectFollowButton(b);
+      if (btnInfo) break;
+    }
     const links = row.querySelectorAll('a[href^="/"]');
-    let username = '';
-    for (const a of links) {
-      const href = a.getAttribute('href') || '';
-      const m = href.match(/^\/([A-Za-z0-9_]{1,15})$/);
-      if (m && !RESERVED_PATHS.has(m[1].toLowerCase())) { username = m[1]; break; }
+    let username = (btnInfo && btnInfo.ariaHandle) || '';
+    if (!username) {
+      for (const a of links) {
+        const href = a.getAttribute('href') || '';
+        const m = href.match(/^\/([A-Za-z0-9_]{1,15})$/);
+        if (m && !RESERVED_PATHS.has(m[1].toLowerCase())) { username = m[1]; break; }
+      }
     }
     if (!username) return null;
-    const btn = row.querySelector('[data-testid$="-follow"], [data-testid$="-following"], [data-testid$="-unfollow"]');
-    const testid = btn ? btn.getAttribute('data-testid') : '';
-    const userId = testid ? testid.split('-')[0] : '';
-    const state = testid.endsWith('-following') || testid.endsWith('-unfollow')
-      ? 'following'
-      : testid.endsWith('-follow')
-        ? 'not-following'
-        : '';
-    const verified = !!row.querySelector('[data-testid="icon-verified"]');
+    const userId = (btnInfo && btnInfo.userId) || '';
+    const state = (btnInfo && btnInfo.state) || '';
+    const verified = isVerifiedIn(row);
     // 提取头像和显示名，供「掉粉/未回关」可视化面板展示
     const avatarImg = row.querySelector('img[src*="profile_images"]') || row.querySelector('img[src*="pbs.twimg.com"]');
     const avatar = avatarImg ? (avatarImg.getAttribute('src') || '') : '';
@@ -397,11 +520,11 @@
       }
     }
     if (!name) name = username;
-    // 优先认 X 官方的 userFollowIndicator 属性（跨语言稳定），再兜底匹配独立标签文案
+    // 优先认 X 官方的 userFollowIndicator 属性，再兜底匹配多语言独立标签文案
     let followsYou = !!row.querySelector('[data-testid="userFollowIndicator"]');
     if (!followsYou) {
       for (const el of row.querySelectorAll('span, div')) {
-        if (el.children.length === 0 && FOLLOW_YOU_LABELS.has((el.textContent || '').trim())) {
+        if (el.children.length === 0 && FOLLOW_YOU_LABELS.has((el.textContent || '').trim().toLowerCase())) {
           followsYou = true;
           break;
         }
@@ -416,7 +539,7 @@
     let lastCount = -1;
     while (seen.size < limit) {
       if (await checkStop()) break;
-      const rows = document.querySelectorAll('[data-testid="UserCell"]');
+      const rows = findUserRows();
       let addedInPass = 0;
       for (const row of rows) {
         const rec = parseRow(row);
@@ -586,7 +709,7 @@
       limit: cfg.scanLimit,
       onCandidate: async (rec) => {
         if (isBlocked(rec.username)) { blockedSkips += 1; skipped += 1; return; }
-        if (rec.state !== 'not-following' || !rec.userId) { skipped += 1; return; }
+        if (rec.state !== 'not-following') { skipped += 1; return; }
         if (recentUnfollows[rec.username.toLowerCase()]) {
           skipped += 1;
           await logLine(`跳过 @${rec.username}（30 天内取关过，防反复横跳）`);
@@ -648,7 +771,6 @@
           await logLine(`白名单跳过 @${rec.username}`);
           return;
         }
-        if (!rec.userId) { skipReasons.noId += 1; skipped += 1; return; }
         queue.push({ ...rec, reason: [hitNonFollower ? '未回关' : '', hitUnverified ? '无蓝V' : ''].filter(Boolean).join('+') });
       },
       onBatch: async (count) => {
@@ -680,7 +802,7 @@
         if (await checkStop()) await logLine('已手动停止。');
         break;
       }
-      const r = await friendshipsDestroy(rec.userId);
+      const r = await friendshipsDestroy(rec);
       if (!r.ok) {
         await setProgress({ failed: (progress.failed || 0) + 1 });
         await logLine(`取关 @${rec.username} 失败：${r.message}`);
@@ -705,18 +827,25 @@
     await logLine(`取关任务结束：成功 ${acted}，失败 ${progress.failed || 0}，跳过 ${progress.skipped || 0}。`);
   }
 
-  // 帖子里的作者：只取主帖的 User-Name 区（引用帖排在后面，不会误取）
+  // 帖子里的作者：兼容旧版 User-Name 与新版无 data-testid 结构
   function parseTweetAuthor(article) {
     const nameBox = article.querySelector('[data-testid="User-Name"]');
-    if (!nameBox) return null;
     let username = '';
-    for (const a of nameBox.querySelectorAll('a[href^="/"]')) {
-      const href = a.getAttribute('href') || '';
-      const m = href.match(/^\/([A-Za-z0-9_]{1,15})$/);
-      if (m && !RESERVED_PATHS.has(m[1].toLowerCase())) { username = m[1]; break; }
+    const scope = nameBox || article;
+    if (!nameBox) {
+      const statusLink = article.querySelector('a[href*="/status/"]');
+      const ms = statusLink && (statusLink.getAttribute('href') || '').match(/^\/([A-Za-z0-9_]{1,15})\/status\//);
+      if (ms && isValidHandle(ms[1])) username = ms[1];
+    }
+    if (!username) {
+      for (const a of scope.querySelectorAll('a[href^="/"]')) {
+        const href = a.getAttribute('href') || '';
+        const m = href.match(/^\/([A-Za-z0-9_]{1,15})$/);
+        if (m && !RESERVED_PATHS.has(m[1].toLowerCase())) { username = m[1]; break; }
+      }
     }
     if (!username) return null;
-    const verified = !!nameBox.querySelector('[data-testid="icon-verified"]');
+    const verified = isVerifiedIn(nameBox || article);
     return { username, verified };
   }
 
@@ -771,7 +900,8 @@
     await logLine(`开始按发帖关键词「${cfg.keyword}」扫描${expectedF === 'top' ? '热门' : '最新'}帖子（上限 ${cfg.scanLimit} 条${filterDesc ? `，筛选：${filterDesc}` : ''}）…`);
     while (scanned < cfg.scanLimit) {
       if (await checkStop()) break;
-      const articles = document.querySelectorAll('article[data-testid="tweet"]');
+      const classicArticles = document.querySelectorAll('article[data-testid="tweet"]');
+      const articles = classicArticles.length ? classicArticles : document.querySelectorAll('main article');
       for (const article of articles) {
         if (scanned >= cfg.scanLimit) break;
         const statusLink = article.querySelector('a[href*="/status/"]');
@@ -877,7 +1007,7 @@
       onCandidate: async (rec) => {
         if (isBlocked(rec.username)) { blockedSkips += 1; skipped += 1; return; }
         if (rec.username.toLowerCase() === me.toLowerCase()) { skipped += 1; return; }
-        if (rec.state !== 'not-following' || !rec.userId) { skipped += 1; return; }
+        if (rec.state !== 'not-following') { skipped += 1; return; }
         if (cfg.onlyVerified && !rec.verified) { skipped += 1; return; }
         if (recentUnfollows[rec.username.toLowerCase()]) {
           skipped += 1;
