@@ -23,6 +23,7 @@
     stopSignalSeen: 0,
     notifWarned: false,
     blocklist: {},
+    cachedUsername: '',
   };
 
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -51,22 +52,66 @@
     } catch { return ''; }
   }
   function myUsername() {
+    if (S.cachedUsername) return S.cachedUsername;
     const link = document.querySelector('[data-testid="AppTabBar_Profile_Link"]');
     const href = link && link.getAttribute('href');
-    if (href && /^\/[A-Za-z0-9_]+$/.test(href)) return href.slice(1);
-    const m = location.pathname.match(/^\/([A-Za-z0-9_]+)\/(verified_followers|followers|following)/);
+    if (href && /^\/[A-Za-z0-9_]{1,15}$/.test(href)) {
+      S.cachedUsername = href.slice(1);
+      return S.cachedUsername;
+    }
+    const switcher = document.querySelector('[data-testid="SideNav_AccountSwitcher_Button"]');
+    if (switcher) {
+      const m = (switcher.textContent || '').match(/@([A-Za-z0-9_]{1,15})/);
+      if (m) {
+        S.cachedUsername = m[1];
+        return S.cachedUsername;
+      }
+    }
+    const navAvatar = document.querySelector('header [data-testid^="UserAvatar-Container-"], nav [data-testid^="UserAvatar-Container-"]');
+    if (navAvatar) {
+      const tid = navAvatar.getAttribute('data-testid') || '';
+      const u = tid.slice('UserAvatar-Container-'.length);
+      if (/^[A-Za-z0-9_]{1,15}$/.test(u) && !RESERVED_PATHS.has(u.toLowerCase())) {
+        S.cachedUsername = u;
+        return S.cachedUsername;
+      }
+    }
+    const m = location.pathname.match(/^\/([A-Za-z0-9_]{1,15})\/(verified_followers|followers|following)/);
     return m ? m[1] : '';
   }
 
+  // 直接通过 X 官方接口获取当前登录用户名，完全不依赖侧边栏 DOM 结构或窗口宽度
+  async function fetchMyUsernameFromApi() {
+    if (!cookie('ct0')) return '';
+    try {
+      const res = await xFetch('account/settings.json');
+      if (!res.ok) return '';
+      const data = await res.json();
+      if (data && typeof data.screen_name === 'string' && data.screen_name) {
+        S.cachedUsername = data.screen_name;
+        return data.screen_name;
+      }
+    } catch { /* ignore */ }
+    return '';
+  }
+
+  async function resolveMyUsername() {
+    const domName = myUsername();
+    if (domName) return domName;
+    return fetchMyUsernameFromApi();
+  }
+
   async function waitForMyUsername(timeoutMs = 10000) {
+    const first = await resolveMyUsername();
+    if (first) return first;
     const deadline = Date.now() + timeoutMs;
     while (Date.now() < deadline) {
       const me = myUsername();
       if (me) return me;
       if (await checkStop()) return '';
-      await sleep(400);
+      await sleep(500);
     }
-    return myUsername();
+    return fetchMyUsernameFromApi();
   }
 
   async function storeGet(keys) { return chrome.storage.local.get(keys); }
@@ -1021,7 +1066,19 @@
         sendResponse({ ok: false, message: e && e.message ? e.message : String(e) });
       });
     } else if (msg && msg.type === 'FOLLOW_FREE_WHO_AM_I') {
-      sendResponse({ username: myUsername(), userId: myUserId() });
+      resolveMyUsername()
+        .then((username) => sendResponse({
+          username,
+          userId: myUserId(),
+          loggedIn: Boolean(cookie('ct0')),
+          running: S.running,
+        }))
+        .catch(() => sendResponse({
+          username: myUsername(),
+          userId: myUserId(),
+          loggedIn: Boolean(cookie('ct0')),
+          running: S.running,
+        }));
     }
     return true;
   });

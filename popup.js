@@ -76,11 +76,33 @@ async function refreshAccount() {
     const tab = await activeXTab();
     await waitForTabReady(tab.id);
     const res = await sendToTab(tab.id, { type: 'FOLLOW_FREE_WHO_AM_I' });
-    $('account').textContent = res && res.username ? `当前账号：@${res.username}` : '已打开 X，但还没识别到账号（页面加载完再试）';
+    if (res && res.username) {
+      $('account').textContent = `当前账号：@${res.username}`;
+    } else if (res && res.loggedIn === false) {
+      $('account').textContent = '当前 X 页面未登录，请先登录 x.com';
+    } else {
+      $('account').textContent = '已打开 X，点此重试识别账号';
+    }
+    // 自愈：若页面脚本实际未运行任务，但本地残留了上次中断的 running:true，自动解锁按钮
+    if (res && res.running === false) {
+      const { followFreeProgress: p } = await chrome.storage.local.get('followFreeProgress');
+      const isRecentRedirect = p && p.phase === 'redirecting' && p.updatedAt && (Date.now() - p.updatedAt < 15000);
+      if (p && p.running && !isRecentRedirect) {
+        const fixed = { ...p, running: false, phase: p.phase === 'starting' || p.phase === 'redirecting' ? 'done' : p.phase };
+        await chrome.storage.local.set({ followFreeProgress: fixed });
+        renderProgressData(fixed);
+      }
+    }
   } catch {
-    $('account').textContent = '正在打开 X…稍等页面加载后重开面板';
+    $('account').textContent = '请先刷新 X 页面（F5），再点此重试';
   }
 }
+$('account').style.cursor = 'pointer';
+$('account').title = '点击重新识别当前账号';
+$('account').onclick = () => {
+  $('account').textContent = '正在识别账号…';
+  refreshAccount();
+};
 
 function num(id, fallback, max = Infinity) {
   const v = parseInt($(id).value, 10);
@@ -179,6 +201,15 @@ $('n-start').onclick = () => start('notify');
 $('stop').onclick = async () => {
   await chrome.storage.local.set({ followFreeStopSignal: Date.now() });
   showToast('已发送停止信号，正在停止任务…');
+  // 兜底：若原任务标签页已关闭导致无法响应，1.5 秒后自动复位状态防止按钮永久锁死
+  setTimeout(async () => {
+    const { followFreeProgress: p } = await chrome.storage.local.get('followFreeProgress');
+    if (p && p.running) {
+      const fixed = { ...p, running: false, phase: 'done' };
+      await chrome.storage.local.set({ followFreeProgress: fixed });
+      renderProgressData(fixed);
+    }
+  }, 1500);
 };
 
 $('log-clear').onclick = async () => {
