@@ -24,6 +24,7 @@
     notifWarned: false,
     blocklist: {},
     cachedUsername: '',
+    cachedUserId: '',
   };
 
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -51,67 +52,160 @@
       return m ? m[1] : '';
     } catch { return ''; }
   }
-  function myUsername() {
-    if (S.cachedUsername) return S.cachedUsername;
-    const link = document.querySelector('[data-testid="AppTabBar_Profile_Link"]');
-    const href = link && link.getAttribute('href');
-    if (href && /^\/[A-Za-z0-9_]{1,15}$/.test(href)) {
-      S.cachedUsername = href.slice(1);
-      return S.cachedUsername;
-    }
-    const switcher = document.querySelector('[data-testid="SideNav_AccountSwitcher_Button"]');
-    if (switcher) {
-      const m = (switcher.textContent || '').match(/@([A-Za-z0-9_]{1,15})/);
-      if (m) {
-        S.cachedUsername = m[1];
-        return S.cachedUsername;
-      }
-    }
-    const navAvatar = document.querySelector('header [data-testid^="UserAvatar-Container-"], nav [data-testid^="UserAvatar-Container-"]');
-    if (navAvatar) {
-      const tid = navAvatar.getAttribute('data-testid') || '';
-      const u = tid.slice('UserAvatar-Container-'.length);
-      if (/^[A-Za-z0-9_]{1,15}$/.test(u) && !RESERVED_PATHS.has(u.toLowerCase())) {
-        S.cachedUsername = u;
-        return S.cachedUsername;
-      }
-    }
-    const m = location.pathname.match(/^\/([A-Za-z0-9_]{1,15})\/(verified_followers|followers|following)/);
-    return m ? m[1] : '';
+  function isValidHandle(u) {
+    return typeof u === 'string' && /^[A-Za-z0-9_]{1,15}$/.test(u) && !RESERVED_PATHS.has(u.toLowerCase());
   }
 
-  // 直接通过 X 官方接口获取当前登录用户名，完全不依赖侧边栏 DOM 结构或窗口宽度
-  async function fetchMyUsernameFromApi() {
-    if (!cookie('ct0')) return '';
+  function extractFromComposer() {
+    // 首页发帖框左边的头像链接就是当前登录用户的 /<username>
+    const textarea = document.querySelector('[data-testid="tweetTextarea_0"], [data-testid="tweetTextarea_0RichTextInputContainer"]');
+    if (!textarea) return '';
+    let node = textarea.parentElement;
+    for (let depth = 0; depth < 12 && node && node !== document.body; depth += 1) {
+      const av = node.querySelector('[data-testid^="UserAvatar-Container-"]');
+      if (av) {
+        const u = (av.getAttribute('data-testid') || '').slice('UserAvatar-Container-'.length);
+        if (isValidHandle(u)) return u;
+      }
+      const link = node.querySelector('a[href^="/"][role="link"]');
+      if (link) {
+        const href = link.getAttribute('href') || '';
+        const m = href.match(/^\/([A-Za-z0-9_]{1,15})$/);
+        if (m && isValidHandle(m[1])) return m[1];
+      }
+      node = node.parentElement;
+    }
+    return '';
+  }
+
+  function extractFromInitialState(uid) {
+    if (!uid) return '';
     try {
-      const res = await xFetch('account/settings.json');
-      if (!res.ok) return '';
-      const data = await res.json();
-      if (data && typeof data.screen_name === 'string' && data.screen_name) {
-        S.cachedUsername = data.screen_name;
-        return data.screen_name;
+      const escapedUid = uid.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const re1 = new RegExp(`"id_str"\\s*:\\s*"${escapedUid}"[^{}]{0,600}"screen_name"\\s*:\\s*"([A-Za-z0-9_]{1,15})"`);
+      const re2 = new RegExp(`"screen_name"\\s*:\\s*"([A-Za-z0-9_]{1,15})"[^{}]{0,600}"id_str"\\s*:\\s*"${escapedUid}"`);
+      for (const s of document.scripts) {
+        const txt = s.textContent || '';
+        if (!txt.includes(uid) || !txt.includes('screen_name')) continue;
+        const m = txt.match(re1) || txt.match(re2);
+        if (m && isValidHandle(m[1])) return m[1];
       }
     } catch { /* ignore */ }
     return '';
   }
 
-  async function resolveMyUsername() {
-    const domName = myUsername();
-    if (domName) return domName;
-    return fetchMyUsernameFromApi();
+  function myUsername() {
+    const uid = myUserId();
+    if (S.cachedUsername && (!uid || !S.cachedUserId || S.cachedUserId === uid)) return S.cachedUsername;
+    const link = document.querySelector('[data-testid="AppTabBar_Profile_Link"]');
+    const href = link && link.getAttribute('href');
+    if (href && /^\/[A-Za-z0-9_]{1,15}$/.test(href) && isValidHandle(href.slice(1))) {
+      S.cachedUsername = href.slice(1);
+      S.cachedUserId = uid;
+      return S.cachedUsername;
+    }
+    const switcher = document.querySelector('[data-testid="SideNav_AccountSwitcher_Button"]');
+    if (switcher) {
+      const m = (switcher.textContent || '').match(/@([A-Za-z0-9_]{1,15})/);
+      if (m && isValidHandle(m[1])) {
+        S.cachedUsername = m[1];
+        S.cachedUserId = uid;
+        return S.cachedUsername;
+      }
+    }
+    const navAvatar = document.querySelector('header [data-testid^="UserAvatar-Container-"], nav [data-testid^="UserAvatar-Container-"]');
+    if (navAvatar) {
+      const u = (navAvatar.getAttribute('data-testid') || '').slice('UserAvatar-Container-'.length);
+      if (isValidHandle(u)) {
+        S.cachedUsername = u;
+        S.cachedUserId = uid;
+        return S.cachedUsername;
+      }
+    }
+    const fromComposer = extractFromComposer();
+    if (fromComposer) {
+      S.cachedUsername = fromComposer;
+      S.cachedUserId = uid;
+      return S.cachedUsername;
+    }
+    const fromScript = extractFromInitialState(uid);
+    if (fromScript) {
+      S.cachedUsername = fromScript;
+      S.cachedUserId = uid;
+      return S.cachedUsername;
+    }
+    const m = location.pathname.match(/^\/([A-Za-z0-9_]{1,15})\/(verified_followers|followers|following)/);
+    if (m && isValidHandle(m[1])) return m[1];
+    return '';
   }
 
-  async function waitForMyUsername(timeoutMs = 10000) {
+  async function saveKnownUsername(username) {
+    if (!isValidHandle(username)) return;
+    const uid = myUserId();
+    S.cachedUsername = username;
+    S.cachedUserId = uid;
+    await storeSet({ followFreeKnownUser: { username, userId: uid, updatedAt: Date.now() } });
+  }
+
+  // 多端点 API 兜底获取当前登录用户名，完全不依赖页面 DOM 结构
+  async function fetchMyUsernameFromApi() {
+    if (!cookie('ct0')) return '';
+    const uid = myUserId();
+    const endpoints = [
+      'account/settings.json',
+      'account/verify_credentials.json',
+      ...(uid ? [`users/show.json?user_id=${encodeURIComponent(uid)}`] : []),
+    ];
+    for (const ep of endpoints) {
+      try {
+        const res = await xFetch(ep);
+        if (!res.ok) continue;
+        const data = await res.json();
+        const name = data && typeof data.screen_name === 'string' ? data.screen_name : '';
+        if (isValidHandle(name)) {
+          await saveKnownUsername(name);
+          return name;
+        }
+      } catch { /* try next */ }
+    }
+    return '';
+  }
+
+  async function resolveMyUsername() {
+    const domName = myUsername();
+    if (domName) {
+      await saveKnownUsername(domName);
+      return domName;
+    }
+    const apiName = await fetchMyUsernameFromApi();
+    if (apiName) return apiName;
+    // 读取本地缓存（若 userId 一致，或用户手动填过）
+    const { followFreeKnownUser } = await storeGet('followFreeKnownUser');
+    const uid = myUserId();
+    if (followFreeKnownUser && isValidHandle(followFreeKnownUser.username)) {
+      if (followFreeKnownUser.manual || !uid || !followFreeKnownUser.userId || followFreeKnownUser.userId === uid) {
+        S.cachedUsername = followFreeKnownUser.username;
+        S.cachedUserId = uid;
+        return S.cachedUsername;
+      }
+    }
+    return '';
+  }
+
+  async function waitForMyUsername(timeoutMs = 8000) {
     const first = await resolveMyUsername();
     if (first) return first;
     const deadline = Date.now() + timeoutMs;
     while (Date.now() < deadline) {
       const me = myUsername();
-      if (me) return me;
+      if (me) {
+        await saveKnownUsername(me);
+        return me;
+      }
       if (await checkStop()) return '';
       await sleep(500);
     }
-    return fetchMyUsernameFromApi();
+    return resolveMyUsername();
   }
 
   async function storeGet(keys) { return chrome.storage.local.get(keys); }
@@ -170,17 +264,18 @@
     for (let attempt = 0; attempt < 3; attempt += 1) {
       if (S.stopRequested) throw new Error('任务已手动停止');
       try {
+        const headers = {
+          authorization: 'Bearer ' + X_WEB_BEARER,
+          'x-csrf-token': ct0,
+          'x-twitter-auth-type': 'OAuth2Session',
+          'x-twitter-active-user': 'yes',
+          ...(options.method === 'POST' ? { 'content-type': 'application/x-www-form-urlencoded' } : {}),
+          ...(options.headers || {}),
+        };
         return await fetch(`${location.origin}/i/api/1.1/${path}`, {
           credentials: 'include',
           ...options,
-          headers: {
-            authorization: 'Bearer ' + X_WEB_BEARER,
-            'x-csrf-token': ct0,
-            'x-twitter-auth-type': 'OAuth2Session',
-            'x-twitter-active-user': 'yes',
-            'content-type': 'application/x-www-form-urlencoded',
-            ...(options.headers || {}),
-          },
+          headers,
         });
       } catch (e) {
         lastErr = e;

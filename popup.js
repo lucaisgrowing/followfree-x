@@ -78,10 +78,13 @@ async function refreshAccount() {
     const res = await sendToTab(tab.id, { type: 'FOLLOW_FREE_WHO_AM_I' });
     if (res && res.username) {
       $('account').textContent = `当前账号：@${res.username}`;
+      $('manual-acct-row').classList.add('hidden');
     } else if (res && res.loggedIn === false) {
       $('account').textContent = '当前 X 页面未登录，请先登录 x.com';
+      $('manual-acct-row').classList.add('hidden');
     } else {
-      $('account').textContent = '已打开 X，点此重试识别账号';
+      $('account').textContent = '未自动识别到账号，可点此重试或下方手动填：';
+      $('manual-acct-row').classList.remove('hidden');
     }
     // 自愈：若页面脚本实际未运行任务，但本地残留了上次中断的 running:true，自动解锁按钮
     if (res && res.running === false) {
@@ -102,6 +105,19 @@ $('account').title = '点击重新识别当前账号';
 $('account').onclick = () => {
   $('account').textContent = '正在识别账号…';
   refreshAccount();
+};
+$('manual-acct-save').onclick = async () => {
+  const raw = $('manual-acct-input').value.trim().replace(/^@/, '');
+  if (!/^[A-Za-z0-9_]{1,15}$/.test(raw)) {
+    showToast('请输入有效的 X 用户名（字母/数字/下划线）', 'error');
+    return;
+  }
+  await chrome.storage.local.set({
+    followFreeKnownUser: { username: raw, userId: '', manual: true, updatedAt: Date.now() },
+  });
+  $('account').textContent = `当前账号：@${raw}`;
+  $('manual-acct-row').classList.add('hidden');
+  showToast(`已设置当前账号为 @${raw}`, 'ok');
 };
 
 function num(id, fallback, max = Infinity) {
